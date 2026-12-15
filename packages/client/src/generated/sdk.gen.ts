@@ -2,7 +2,7 @@
 
 import type { Client, Options as Options2, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BadgesGetBadgeData, BadgesGetBadgeErrors, BadgesGetBadgeResponses, KyiLookupTokensData, KyiLookupTokensErrors, KyiLookupTokensResponses, ReferenceGetChainData, ReferenceGetChainErrors, ReferenceGetChainResponses, ReferenceListChainsData, ReferenceListChainsErrors, ReferenceListChainsResponses } from './types.gen';
+import type { BadgesGetBadgeData, BadgesGetBadgeErrors, BadgesGetBadgeResponses, KyiLookupTokenClaimsData, KyiLookupTokenClaimsErrors, KyiLookupTokenClaimsResponses, KyiLookupTokensData, KyiLookupTokensErrors, KyiLookupTokensResponses, ReferenceGetChainData, ReferenceGetChainErrors, ReferenceGetChainResponses, ReferenceListChainsData, ReferenceListChainsErrors, ReferenceListChainsResponses, ReferenceListRegistriesData, ReferenceListRegistriesErrors, ReferenceListRegistriesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -37,6 +37,17 @@ export const kyiLookupTokens = <ThrowOnError extends boolean = false>(options?: 
 });
 
 /**
+ * List organizations claiming a token
+ *
+ * Every organization claiming the token, pending or verified, oldest first, with when it opened the claim. Only organizations with a CCID are listed. Carries no authorities, verifications or asset details.
+ */
+export const kyiLookupTokenClaims = <ThrowOnError extends boolean = false>(options: Options<KyiLookupTokenClaimsData, ThrowOnError>) => (options.client ?? client).get<KyiLookupTokenClaimsResponses, KyiLookupTokenClaimsErrors, ThrowOnError>({
+    security: [{ name: 'Authorization', type: 'apiKey' }],
+    url: '/kyi/v1/tokens/claims',
+    ...options
+});
+
+/**
  * List chains
  *
  * Every chain Bluprynt can identify, testnets included (`mainnet: false`). Use it to build a `chain_slug` picker for `GET /kyi/v1/tokens`, or to map `caip2` and `chain_slug` values in lookup results to display names. The list changes rarely; cache it rather than fetching it per request.
@@ -59,5 +70,16 @@ export const referenceListChains = <ThrowOnError extends boolean = false>(option
 export const referenceGetChain = <ThrowOnError extends boolean = false>(options: Options<ReferenceGetChainData, ThrowOnError>) => (options.client ?? client).get<ReferenceGetChainResponses, ReferenceGetChainErrors, ThrowOnError>({
     security: [{ name: 'Authorization', type: 'apiKey' }],
     url: '/reference/v1/chains/{caip2}',
+    ...options
+});
+
+/**
+ * List on-chain registries
+ *
+ * Where Bluprynt publishes identities and credentials on-chain: each registry with its deployments per chain (CAIP-2) and the registry's CAIP-10 address, so contracts and clients can read them directly. Testnet deployments are included. The list changes when Bluprynt deploys to a new chain; cache it rather than fetching it per request.
+ */
+export const referenceListRegistries = <ThrowOnError extends boolean = false>(options?: Options<ReferenceListRegistriesData, ThrowOnError>) => (options?.client ?? client).get<ReferenceListRegistriesResponses, ReferenceListRegistriesErrors, ThrowOnError>({
+    security: [{ name: 'Authorization', type: 'apiKey' }],
+    url: '/reference/v1/registries',
     ...options
 });
