@@ -8,7 +8,7 @@ The SDK re-checks these against public data. You can also re-check them with eac
 
 - **Signatures.** A wallet signed the stored message. On EVM, the signature recovers to the wallet ([EIP-191 or EIP-712](/chains/evm#how-wallets-prove-control-on-evm)). On Solana, it verifies for the wallet's public key, raw or in the [off-chain message](/reference/glossary#off-chain-message) format. On XRPL, it verifies for the recorded signer key, and offline that key must be the wallet's [master key](/reference/glossary#master-key). No network is needed.
 - **Contract signatures.** On EVM, a [contract wallet](/reference/glossary#contract-wallet) accepted the signature through [ERC-1271](/reference/glossary#erc-1271) at a given block. This needs your RPC.
-- **Transfers.** On EVM, the transaction exists, succeeded, and matches the recorded sender, recipient and amount or calldata. This needs your RPC.
+- **Transfers.** On EVM, the transaction exists, succeeded, and matches the recorded sender, recipient and amount or calldata. On Solana, it succeeded, the wallet signed it, and it carries the recorded memo. This needs your RPC.
 - **The wallet backs the authority.** The wallet is the authority or one of its signers, and the authority is one of the token's listed authorities.
 - **Authorities at a moment.** At the [moments](/sdk/moments) you ask for, the SDK reads who controls the token: `owner()` and Safe owners on EVM, the mint and freeze authorities on Solana (now only), the issuer account on XRPL. On XRPL it also reads whether the signer key could sign for the wallet then.
 

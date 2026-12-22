@@ -43,6 +43,7 @@ By default it works offline and reads no chain state. Pass `at: ["now"]` to read
 What it checks:
 
 - Raw and off-chain Ed25519 message signatures verify for the wallet.
+- Memo transfers succeeded, were signed by the wallet and carry the memo (at `"now"`).
 - Mint and freeze authorities match the token's mint account (SPL Token and Token-2022).
 - Multisig authorities match the on-chain signers and threshold.
 

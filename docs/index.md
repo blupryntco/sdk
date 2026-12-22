@@ -60,7 +60,7 @@ Following that chain by hand is harder than it looks:
 | --- | --- | --- |
 | Signature formats differ per chain (the Solana CLI adds an off-chain message header, XRPL needs the signer's public key) | Re-implement each format | Handled |
 | Smart-contract wallets (Safe) have no private key and need an ERC-1271 call over RPC | Detect and call contracts yourself | Handled, using your RPC |
-| EVM transfer proofs carry the challenge in a unique amount or in calldata | Fetch and decode each transaction | Handled, using your RPC |
+| Transfer proofs carry the challenge in a unique amount or calldata on EVM, and in a memo on Solana | Fetch and decode each transaction | Handled, using your RPC |
 | Chain state changes over time | Find the block or ledger for each moment | Done for the moments you ask for |
 
 The SDK reports [facts, not verdicts](/trust-model#facts-not-verdicts): what held, and when.

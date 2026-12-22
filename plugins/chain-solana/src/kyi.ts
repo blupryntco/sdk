@@ -7,6 +7,7 @@ import {
   type KyiChainChecker,
   type KyiCheckOptions,
   type KyiInstant,
+  type KyiMemoTransferMethod,
   type KyiSignatureMethod,
   type KyiToken,
   type KyiVerification,
@@ -36,6 +37,7 @@ import {
   parseBase64RpcAccount,
   type ReadonlyUint8Array,
   type Rpc,
+  type Signature,
   type SignatureBytes,
   unwrapOption,
   verifySignature,
@@ -79,11 +81,11 @@ async function checkVerificationAt(
   { wallet_address: wallet, method }: KyiVerification,
   _token: KyiToken,
   at: KyiInstant,
-  _options: KyiCheckOptions,
+  options: KyiCheckOptions,
 ): Promise<CheckResult> {
   const t = new CheckTrail();
   if (at.time !== "now") t.skip(HISTORICAL);
-  else await checkMethod(t, wallet, method);
+  else await checkMethod(t, wallet, method, options);
   return t.result();
 }
 
@@ -91,15 +93,69 @@ async function checkMethod(
   t: CheckTrail,
   wallet: string,
   method: KyiVerificationMethod,
+  online?: KyiCheckOptions,
 ): Promise<void> {
-  switch (method.type) {
-    case "signature":
-      return checkSignature(t, wallet, method);
-    case "admin_manual":
-      return t.skip("admin_manual is not part of the public trust model");
-    default:
-      return t.skip(`${kyiMethodLabel(method)} is not supported on Solana`);
+  if (method.type === "signature") return checkSignature(t, wallet, method);
+  if (method.type === "admin_manual") {
+    return t.skip("admin_manual is not part of the public trust model");
   }
+  if (method.type === "transfer" && method.kind === "memo") {
+    return online
+      ? checkMemoTransfer(t, wallet, method, online)
+      : t.skip("online checks not requested");
+  }
+  t.skip(`${kyiMethodLabel(method)} is not supported on Solana`);
+}
+
+const memoPrograms = new Set([
+  "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+  "Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo",
+]);
+
+async function checkMemoTransfer(
+  t: CheckTrail,
+  wallet: string,
+  { caip2, transaction_hash, sender, memo }: KyiMemoTransferMethod,
+  options: KyiCheckOptions,
+): Promise<void> {
+  if (!caip2) return t.skip("proof material missing");
+  t.address("claimed sender is the wallet", wallet, sender);
+
+  const rpc = client(caip2, options);
+  t.via = "rpc";
+  const tx = await rpc
+    .getTransaction(transaction_hash as Signature, {
+      commitment: "finalized",
+      encoding: "jsonParsed",
+      maxSupportedTransactionVersion: 0,
+    })
+    .send();
+  if (!tx?.meta) {
+    return t.skip(`Solana RPC has no transaction ${transaction_hash}`);
+  }
+  const { meta } = tx;
+  const { accountKeys, instructions } = tx.transaction.message;
+
+  t.check(
+    "transaction succeeded",
+    meta.err === null,
+    "success",
+    meta.err === null ? "success" : "failed",
+  );
+  const signers = accountKeys.filter((k) => k.signer).map((k) => k.pubkey);
+  t.check(
+    "transaction is signed by the sender",
+    signers.some((s) => s === sender),
+    sender,
+    signers,
+  );
+  const memos = [
+    ...instructions,
+    ...(meta.innerInstructions ?? []).flatMap((inner) => inner.instructions),
+  ].flatMap((ix): unknown[] =>
+    memoPrograms.has(ix.programId) && "parsed" in ix ? [ix.parsed] : [],
+  );
+  t.check("transaction carries the memo", memos.includes(memo), memo, memos);
 }
 
 const utf8 = getUtf8Codec();

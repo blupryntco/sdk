@@ -64,7 +64,7 @@ A timestamp that doesn't parse throws, such as `Malformed verified_at: <value>`.
 | `signature` | `scheme` (`eip191`, `eip712`, `solana_raw`, `solana_offchain_v0`, `solana_offchain_v0_signers`, `xrpl` or `null`), `message`, `signature`, `signer_public_key` (needed on XRPL) | EVM, Solana, XRPL |
 | `contract_signature` | `scheme` (`eip1271`), `inner_scheme` (`eip191` or `eip712`), `message`, `signature`, `caip2`, `block_number` | EVM |
 | `transfer` with `kind: "amount"` | `caip2`, `transaction_hash`, `sender`, `recipient`, `asset` (a CAIP-19 ID), `amount` (in base units) | EVM |
-| `transfer` with `kind: "memo"` | `caip2`, `transaction_hash`, `sender`, `recipient`, `memo` | EVM |
+| `transfer` with `kind: "memo"` | `caip2`, `transaction_hash`, `sender`, `recipient` (`null` on Solana), `memo` | EVM, Solana |
 | `admin_manual` | None. Set by hand, so there is nothing to re-check | Any |
 
 The chain pages show what each method looks like and how it's produced: [EVM](/chains/evm#how-bluprynt-verifies-it), [Solana](/chains/solana#how-bluprynt-verifies-it) and [XRPL](/chains/xrpl#how-bluprynt-verifies-it).
