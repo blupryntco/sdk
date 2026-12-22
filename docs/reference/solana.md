@@ -10,7 +10,7 @@ What `@bluprynt/sdk-chain-solana` checks, step by step. For background, see the 
 | `signature` / `solana_offchain_v0` | The signature verifies over the message wrapped in the legacy Solana off-chain message format (the format the Solana CLI signs) | No |
 | `signature` / `solana_offchain_v0_signers` | The signature verifies over the message wrapped in the full version 0 off-chain header: an application domain of zeros, the wallet as the only signer, format `0` | No |
 | `signature` with no `scheme` | Tries each format and notes which one matched | No |
-| `transfer` / `memo` | The transaction succeeded, the sender signed it, and one of its memo instructions carries exactly the stored memo | At `"now"` |
+| `transfer` / `memo` | The transaction succeeded, the sender signed it, and one of its top-level memo instructions carries exactly the stored memo | At `"now"` |
 | `admin_manual` | Not re-checkable. Reported as `unverifiable` | — |
 
 Other signature schemes, contract signatures and `amount` transfers are not supported on Solana and are reported as `unverifiable` (see [transfer proofs](/wallet-verification#onchain-transaction)).
@@ -74,4 +74,4 @@ Solana answers only `"now"`. A Solana RPC can't read account state as of a past 
 
 At `"now"`, the SDK reads accounts with `getAccountInfo`, at `confirmed` commitment, the default of Kit's `createSolanaRpc`. A result read on-chain has a `position` with the `slot`. A multisig mint or freeze authority reads two accounts, the multisig and the mint. They may be served from different slots. `position.slot` is the slot of the first read, the multisig account.
 
-A memo transfer's transaction is read with `getTransaction`, at `finalized` commitment, on the chain the transfer records (`caip2`). Its slot isn't reported: `position` is where the authority was read. The memo can be in a top-level or an inner instruction, of either version of the SPL Memo program. The sender must be one of the transaction's signers, not necessarily the fee payer. The `recipient` isn't checked.
+A memo transfer's transaction is read with `getTransaction`, at `finalized` commitment, on the chain the transfer records (`caip2`). Its slot isn't reported: `position` is where the authority was read. The memo must be in one of the transaction's own instructions, to either version of the SPL Memo program. A memo written by a program the transaction calls (an inner instruction) doesn't count: the signer may not have known about it. The sender must be one of the transaction's signers, not necessarily the fee payer. The `recipient` isn't checked.

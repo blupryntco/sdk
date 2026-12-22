@@ -30,6 +30,7 @@ import {
   getU8Codec,
   getU16Codec,
   getUtf8Codec,
+  isSolanaError,
   type MaybeEncodedAccount,
   type OffchainMessageApplicationDomain,
   OffchainMessageContentFormat,
@@ -39,6 +40,7 @@ import {
   type Rpc,
   type Signature,
   type SignatureBytes,
+  SOLANA_ERROR__JSON_RPC__SERVER_ERROR_TRANSACTION_HISTORY_NOT_AVAILABLE,
   unwrapOption,
   verifySignature,
 } from "@solana/kit";
@@ -129,7 +131,18 @@ async function checkMemoTransfer(
       encoding: "jsonParsed",
       maxSupportedTransactionVersion: 0,
     })
-    .send();
+    .send()
+    .catch((error) => {
+      if (
+        isSolanaError(
+          error,
+          SOLANA_ERROR__JSON_RPC__SERVER_ERROR_TRANSACTION_HISTORY_NOT_AVAILABLE,
+        )
+      ) {
+        return null;
+      }
+      throw error;
+    });
   if (!tx?.meta) {
     return t.skip(`Solana RPC has no transaction ${transaction_hash}`);
   }
@@ -149,10 +162,7 @@ async function checkMemoTransfer(
     sender,
     signers,
   );
-  const memos = [
-    ...instructions,
-    ...(meta.innerInstructions ?? []).flatMap((inner) => inner.instructions),
-  ].flatMap((ix): unknown[] =>
+  const memos = instructions.flatMap((ix): unknown[] =>
     memoPrograms.has(ix.programId) && "parsed" in ix ? [ix.parsed] : [],
   );
   t.check("transaction carries the memo", memos.includes(memo), memo, memos);

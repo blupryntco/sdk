@@ -767,14 +767,44 @@ describe("solana KYI memo transfers", () => {
     expect(check.status).toBe("valid");
   });
 
-  it("accepts a memo in an inner instruction", async () => {
+  it("rejects a memo written by a program the transaction calls", async () => {
     const check = await checkMemo(
       memoTransaction({
         instructions: [],
         innerInstructions: [{ index: 0, instructions: [memoInstruction()] }],
       }),
     );
-    expect(check.status).toBe("valid");
+    expect(check.status).toBe("invalid");
+    expect(check.reason).toBe("transaction carries the memo failed");
+  });
+
+  const checkMemoWithRpcError = (code: number) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const { id } = JSON.parse(init.body as string);
+        return Response.json({
+          jsonrpc: "2.0",
+          id,
+          error: { code, message: "RPC error" },
+        });
+      }),
+    );
+    return checkKyiVerification(
+      { ...memoVerification(), authority },
+      solToken,
+      { rpcUrls, at: ["now"] },
+    );
+  };
+
+  it("cannot tell when the RPC keeps no transaction history", async () => {
+    const { at } = await checkMemoWithRpcError(-32011);
+    expect(at.now?.status).toBe("unverifiable");
+    expect(at.now?.reason).toBe(`Solana RPC has no transaction ${TX}`);
+  });
+
+  it("throws on other RPC errors", async () => {
+    await expect(checkMemoWithRpcError(-32019)).rejects.toThrow();
   });
 
   it("rejects a memo with extra text", async () => {
