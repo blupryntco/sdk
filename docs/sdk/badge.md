@@ -51,18 +51,19 @@ For &lt;date&gt;, use the verification's `verified_at`, or the `time` in the `po
 
 ### Telling inconclusive results apart {#inconclusive}
 
-An `inconclusive` summary means nothing failed and nothing was confirmed. Decide by the `reason` on each check's result alone, whatever the offline summary says: it is `inconclusive` by design for some proofs, such as EVM contract signatures and transfers, and XRPL regular-key signatures. Look at the token's `checks[i].at.now.reason`:
+An `inconclusive` summary means nothing failed and nothing was confirmed. Decide by the `reason` on each check's result alone, whatever the offline summary says: it is `inconclusive` by design for some proofs, such as EVM contract signatures, transfers on EVM and Solana, and XRPL regular-key signatures. Look at the token's `checks[i].at.now.reason`:
 
 | `reason` | What happened | Suggested badge |
 | --- | --- | --- |
 | `no generic EVM check for <type>`, `no Solana check for <type>`, `no XRPL check for <type>`, `XRPL multisig is not supported` | The SDK can't read this kind of authority on this chain, such as `controlled_by` | Proof checked; authority can't be read on this chain |
 | `XRPL signer lists are not supported` | The signing key may belong to the account's signer list, which the SDK doesn't read | Signer can't be checked on this chain |
 | `verification expired at <expires_at>` | The proof had a lifetime, and it's over | Proof expired on &lt;date&gt; |
+| `Solana RPC has no transaction <signature>` | The RPC doesn't have the proof's transaction. Try one with full transaction history | Couldn't check |
 | `admin_manual is not part of the public trust model`, `proof material missing`, `signer public key not recorded`, `<method> is not supported on Solana`, `<method> is not supported on XRPL`, `scheme <scheme> is not EVM` | There's no proof the SDK can re-check | Couldn't check |
 
 The Sepolia lookup in the [Quickstart](/quickstart) is the first case: its authority is `controlled_by`, so the summary is `inconclusive` at every moment, while its `proof` result is `valid`.
 
-Missing history affects past moments only. `RPC has no state for block <n>` (no archive RPC), `XRPL server has no ledger <n>` (no full-history server) and `Solana RPC cannot read historical account state` leave `at.verified` `unverifiable`. That says nothing about the token. With `at.now` `confirmed`, "Verified now" still fits.
+Missing past state affects past moments only. `RPC has no state for block <n>` (no archive RPC), `XRPL server has no ledger <n>` (no full-history server) and `Solana RPC cannot read historical account state` leave `at.verified` `unverifiable`. That says nothing about the token. With `at.now` `confirmed`, "Verified now" still fits.
 
 The reason tables for each chain are in the Reference: [EVM](/reference/evm#reasons), [Solana](/reference/solana#reasons) and [XRPL](/reference/xrpl#reasons).
 

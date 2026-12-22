@@ -26,9 +26,9 @@ The flows are described in [Wallet verification](/wallet-verification). On Solan
 
 - **Wallet extension.** The user connects through WalletConnect and signs a Bluprynt-generated message. Wallet apps sign it raw.
 - **CLI.** The user signs the challenge with `solana sign-offchain-message`. See [Off-chain message signing with the Solana CLI](https://docs.anza.xyz/cli/examples/sign-offchain-message).
-- **On-chain transaction.** Not used: [transfer proofs aren't available on Solana today](/wallet-verification#onchain-transaction).
+- **On-chain transaction.** The wallet signs a transaction whose memo carries the challenge, using the SPL Memo program. See [On-chain transactions](/wallet-verification#onchain-transaction).
 
-The SDK re-checks signature verifications:
+The SDK re-checks signatures and memo transfers:
 
 | `method` | Used for | Stored evidence |
 | --- | --- | --- |
@@ -36,21 +36,23 @@ The SDK re-checks signature verifications:
 | `signature` / `solana_offchain_v0` | The Solana CLI | `message`, `signature` (base58) |
 | `signature` / `solana_offchain_v0_signers` | Signers that use the full off-chain header | `message`, `signature` (base58) |
 | `signature` with no `scheme` | Older records | `message`, `signature`. The SDK tries each format |
+| `transfer` / `memo` | A transaction whose memo carries the challenge | `caip2`, `transaction_hash`, `sender`, `memo` |
 | `admin_manual` | Set by hand | Nothing to re-check |
 
 Every verification also names the `wallet_address` and the `authority` it backs. On Solana, authorities are usually `mint_authority` or `freeze_authority`.
 
 ## What the SDK checks
 
-Offline, with no `at`, the SDK verifies the signature against the wallet address. It never calls an RPC.
+Offline, with no `at`, the SDK verifies the signature against the wallet address. It never calls an RPC. A memo transfer can't be checked offline, so its `proof` is `unverifiable`.
 
-With `at`, it reads the token's accounts. A Solana RPC can only answer for the current state, so only `"now"` reads anything. The SDK doesn't set a commitment, so reads use `confirmed`, the default of Kit's `createSolanaRpc`.
+With `at`, it reads the token's accounts and a memo transfer's transaction. A Solana RPC can only answer for the current account state, so only `"now"` reads anything. Transactions are read at `finalized` commitment. For accounts the SDK doesn't set a commitment, so those reads use `confirmed`, the default of Kit's `createSolanaRpc`.
 
 The package uses `@solana/kit`, and the `@solana-program/token` and `@solana-program/token-2022` clients to decode accounts.
 
 | Question | How it's answered |
 | --- | --- |
 | Did this wallet sign the message? | `verifySignature` from `@solana/kit`, with the public key taken from the address. Offline |
+| Did this wallet sign the memo transaction? | `getTransaction`: it succeeded, the wallet is one of its signers, and it carries the memo. At `"now"` |
 | Is the authority still the mint or freeze authority? | `getAccountInfo` on the mint, decoded with the SPL Token or Token-2022 layout. At `"now"` |
 | Does the multisig have the claimed signers and threshold? | `getAccountInfo` on the multisig account. At `"now"` |
 
@@ -85,7 +87,9 @@ Format `0` means restricted ASCII: printable characters only (0x20–0x7e), no n
 
 **Squads vaults and other PDA authorities aren't supported.** A Squads vault is a program-derived address (PDA) controlled by the Squads program. It isn't an SPL Token multisig. Listed as a multisig, it fails `multisig is owned by a token program`, or `multisig account exists` if the vault account was never funded. Listed as a regular authority, it can't sign a message, because a PDA has no private key.
 
-**Only "now".** A Solana RPC serves current account state. It can't tell you who the mint authority was last month. The SDK's Solana checker doesn't try to read historical state, so every moment except `"now"` is `unverifiable` with `Solana RPC cannot read historical account state`. That includes signature verifications.
+**Only "now".** A Solana RPC serves current account state. It can't tell you who the mint authority was last month. The SDK's Solana checker doesn't try to read historical state, so every moment except `"now"` is `unverifiable` with `Solana RPC cannot read historical account state`. That includes signature and memo transfer verifications.
+
+**Old transactions can be missing.** Many Solana RPCs keep only recent transactions. When the RPC doesn't return a memo transfer's transaction, the result is `unverifiable` with `Solana RPC has no transaction <signature>`, not `invalid`. Use an RPC with full transaction history.
 
 **Addresses are exact.** Base58 is case-sensitive. The SDK compares Solana addresses byte for byte. Changing the case of one letter makes a different address.
 
@@ -152,7 +156,8 @@ Source: [`examples/chains/src/solana-now.ts`](https://github.com/blupryntco/sdk/
 These come back `unverifiable` on Solana:
 
 - **Every moment except `"now"`.** The RPC can't read past account state. The SDK can't tell either way.
-- **Transfers and contract signatures.** The SDK doesn't re-check them on Solana.
+- **Memo transfers, offline.** Ask for `"now"` to check them.
+- **`amount` transfers and contract signatures.** The SDK doesn't re-check them on Solana.
 - **`admin_manual` verifications.** There is nothing to re-check.
 - **Authority types other than `mint_authority` and `freeze_authority`.** A multisig of another type is partly checked: see [Solana checks](/reference/solana#authorities).
 - **Expired verifications,** at moments at or after `expires_at`.

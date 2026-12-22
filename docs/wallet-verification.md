@@ -55,12 +55,12 @@ Bluprynt generates the challenge, the user signs it with the tool, and Bluprynt 
 
 Some custody setups, including some HSM-backed ones, can't sign arbitrary off-chain messages. In that case, the wallet proves control with an on-chain transaction.
 
-Transfer proofs are available on EVM chains only. They aren't available on Solana or XRPL today.
+Transfer proofs are available on EVM chains and Solana. They aren't available on XRPL today.
 
 When a chain can't carry the challenge text as it is, Bluprynt uses a random identifier tied to the Bluprynt account and the KYI subject. The transaction carries it in a way that fits the chain. This prevents a proof from being reused for another identity. Two values matter:
 
-- **Challenge carrier:** what the transaction must contain, such as a unique amount or calldata.
-- **Recipient:** the address the transaction must interact with.
+- **Challenge carrier:** what the transaction must contain, such as a unique amount, calldata or a memo.
+- **Recipient:** the address the transaction must interact with. A Solana memo transfer has none.
 
 The flow:
 
@@ -68,7 +68,7 @@ The flow:
 2. Bluprynt checks that the expected transaction happened and came from that wallet.
 3. Bluprynt records that the issuer controls the wallet on that chain.
 
-How the challenge is carried on EVM is on the [EVM page](/chains/evm#how-bluprynt-verifies-it).
+How the challenge is carried is on the [EVM](/chains/evm#how-bluprynt-verifies-it) and [Solana](/chains/solana#how-bluprynt-verifies-it) pages.
 
 ## Multisig wallets
 

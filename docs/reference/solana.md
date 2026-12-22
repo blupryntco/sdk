@@ -10,9 +10,10 @@ What `@bluprynt/sdk-chain-solana` checks, step by step. For background, see the 
 | `signature` / `solana_offchain_v0` | The signature verifies over the message wrapped in the legacy Solana off-chain message format (the format the Solana CLI signs) | No |
 | `signature` / `solana_offchain_v0_signers` | The signature verifies over the message wrapped in the full version 0 off-chain header: an application domain of zeros, the wallet as the only signer, format `0` | No |
 | `signature` with no `scheme` | Tries each format and notes which one matched | No |
+| `transfer` / `memo` | The transaction succeeded, the sender signed it, and one of its top-level memo instructions carries exactly the stored memo | At `"now"` |
 | `admin_manual` | Not re-checkable. Reported as `unverifiable` | — |
 
-Other signature schemes, contract signatures and transfers are not supported on Solana and are reported as `unverifiable` (see [transfer proofs](/wallet-verification#onchain-transaction)).
+Other signature schemes, contract signatures and `amount` transfers are not supported on Solana and are reported as `unverifiable` (see [transfer proofs](/wallet-verification#onchain-transaction)).
 
 ## Authorities
 
@@ -34,6 +35,10 @@ The steps the Solana checker can report. Their names are exact.
 | `solana_offchain_v0_signers signature verifies for wallet` | `proof` and `"now"` |
 | `signature verifies for wallet (scheme not recorded, matched solana_raw)` | `proof` and `"now"`, when `scheme` is `null`. Ends in `solana_offchain_v0` or `solana_offchain_v0_signers` when that format matched |
 | `signature verifies for wallet (scheme not recorded)` | Same, when no format matched |
+| `claimed sender is the wallet` | `"now"` (memo transfers) |
+| `transaction succeeded` | `"now"` (memo transfers) |
+| `transaction is signed by the sender` | `"now"` (memo transfers) |
+| `transaction carries the memo` | `"now"` (memo transfers) |
 | `verification's authority is listed for the token` | `proof`, from `verifyKyiToken` and `verifyKyiResponse` |
 | `multisig account exists` | `"now"` (multisig authorities) |
 | `multisig is owned by a token program` | `"now"` (multisig authorities) |
@@ -52,9 +57,11 @@ A failed step makes the result `invalid` with the reason `<step> failed`. These 
 
 | `reason` | When |
 | --- | --- |
-| `proof material missing` | No `message` or `signature` |
+| `proof material missing` | No `message` or `signature`, or a memo transfer with no `caip2` |
+| `online checks not requested` | The offline `proof` of a memo transfer |
+| `Solana RPC has no transaction <signature>` | The RPC doesn't return a memo transfer's transaction. Many RPCs don't keep old transactions, so this isn't a failed check |
 | `signature:<scheme> is not supported on Solana` | A signature with a non-Solana scheme |
-| `<method> is not supported on Solana` | Contract signatures and transfers, such as `transfer:memo is not supported on Solana` |
+| `<method> is not supported on Solana` | Contract signatures and `amount` transfers, such as `transfer:amount is not supported on Solana` |
 | `admin_manual is not part of the public trust model` | `admin_manual` verifications |
 | `Solana RPC cannot read historical account state` | Any moment other than `"now"`, for verifications and for the authorities the SDK can check |
 | `no Solana check for <type>` | Authorities other than `mint_authority` and `freeze_authority` |
@@ -63,6 +70,8 @@ Reasons from the SDK core apply on every chain. They're listed in [Reading the r
 
 ## How a moment is read
 
-Solana answers only `"now"`. A Solana RPC can't read account state as of a past slot, so at every other moment, verifications and the authorities it can check are `unverifiable` with the reason `Solana RPC cannot read historical account state`. This applies to signature verifications too: the verification check itself skips past moments, even though a signature needs no chain state. It's a limit of the chain: the SDK can't tell either way.
+Solana answers only `"now"`. A Solana RPC can't read account state as of a past slot, so at every other moment, verifications and the authorities it can check are `unverifiable` with the reason `Solana RPC cannot read historical account state`. This applies to signature and memo transfer verifications too: the verification check itself skips past moments, even though neither needs past account state. It's a limit of the chain: the SDK can't tell either way.
 
 At `"now"`, the SDK reads accounts with `getAccountInfo`, at `confirmed` commitment, the default of Kit's `createSolanaRpc`. A result read on-chain has a `position` with the `slot`. A multisig mint or freeze authority reads two accounts, the multisig and the mint. They may be served from different slots. `position.slot` is the slot of the first read, the multisig account.
+
+A memo transfer's transaction is read with `getTransaction`, at `finalized` commitment, on the chain the transfer records (`caip2`). Its slot isn't reported: `position` is where the authority was read. The memo must be in one of the transaction's own instructions, to either version of the SPL Memo program. A memo written by a program the transaction calls (an inner instruction) doesn't count: the signer may not have known about it. The sender must be one of the transaction's signers, not necessarily the fee payer. The `recipient` isn't checked.

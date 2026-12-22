@@ -249,19 +249,20 @@ describe("solana KYI signatures", () => {
     );
   });
 
-  it("does not support transfers on Solana", async () => {
+  it("does not support amount transfers on Solana", async () => {
     const transfer = verification({
       type: "transfer",
-      kind: "memo",
+      kind: "amount",
       caip2: solToken.caip2,
       transaction_hash: "sig",
       sender: wallet,
       recipient: null,
-      memo: "m",
+      asset: `${solToken.caip2}/slip44:501`,
+      amount: "1",
     });
     const check = await proofOf(transfer);
     expect(check.status).toBe("unverifiable");
-    expect(check.reason).toBe("transfer:memo is not supported on Solana");
+    expect(check.reason).toBe("transfer:amount is not supported on Solana");
     const now = await checkKyiVerification(transfer, solToken, {
       rpcUrls: { [solToken.caip2]: "https://rpc.test" },
       at: ["now"],
@@ -288,9 +289,21 @@ const freezeAuthority = await randomAddress();
 
 type StubbedAccount = { owner: Address; data: ReadonlyUint8Array } | null;
 
-function stubAccounts(accounts: Record<string, StubbedAccount>) {
+function stubAccounts(
+  accounts: Record<string, StubbedAccount>,
+  transactions: Record<string, unknown> = {},
+) {
   const fetch = vi.fn(async (_url: string, init: RequestInit) => {
     const { id, method, params } = JSON.parse(init.body as string);
+    if (method === "getTransaction") {
+      expect({ commitment: "finalized", ...params[1] }).toEqual({
+        commitment: "finalized",
+        encoding: "jsonParsed",
+        maxSupportedTransactionVersion: 0,
+      });
+      const result = transactions[params[0]] ?? null;
+      return Response.json({ jsonrpc: "2.0", id, result });
+    }
     expect(method).toBe("getAccountInfo");
     const account = accounts[params[0]] ?? null;
     return Response.json({
@@ -636,5 +649,214 @@ describe("solana KYI authority checks", () => {
     await expect(
       checkAuthority(authorityOf("mint_authority", mintAuthority)),
     ).rejects.toThrow();
+  });
+});
+
+const MEMO_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+const LEGACY_MEMO_PROGRAM = "Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo";
+const MEMO = "Bluprynt KYI verification: Example 01JYHX36H99B8DRAK2R5NFXKFY";
+const TX = "memo-transaction";
+
+const memoInstruction = (memo = MEMO, programId = MEMO_PROGRAM) => ({
+  parsed: memo,
+  program: "spl-memo",
+  programId,
+  stackHeight: 1,
+});
+
+const memoTransaction = ({
+  signer = wallet as string,
+  instructions = [memoInstruction()] as unknown[],
+  innerInstructions = [] as unknown[],
+  err = null as unknown,
+} = {}) => ({
+  blockTime: 1751390112,
+  slot: 350453590,
+  version: "legacy",
+  meta: { err, innerInstructions },
+  transaction: {
+    message: {
+      accountKeys: [
+        { pubkey: signer, signer: true, source: "transaction", writable: true },
+        {
+          pubkey: wallet,
+          signer: signer === wallet,
+          source: "transaction",
+          writable: false,
+        },
+      ],
+      instructions,
+      recentBlockhash: mint,
+    },
+    signatures: [TX],
+  },
+});
+
+const memoAuthority = authorityOf("mint_authority", wallet);
+const memoVerification = (
+  extra: { caip2?: string | null; sender?: string } = {},
+) =>
+  verification(
+    {
+      type: "transfer",
+      kind: "memo",
+      caip2: solToken.caip2,
+      transaction_hash: TX,
+      sender: wallet,
+      recipient: null,
+      memo: MEMO,
+      ...extra,
+    },
+    memoAuthority,
+  );
+
+const checkMemo = async (transaction: unknown, v = memoVerification()) => {
+  stubAccounts(
+    { [mint]: mintAccount({ mintAuthority: wallet }) },
+    { [TX]: transaction },
+  );
+  const { at } = await checkKyiVerification(v, solToken, {
+    rpcUrls,
+    at: ["now"],
+  });
+  if (!at.now) throw new Error("no result now");
+  return at.now;
+};
+
+describe("solana KYI memo transfers", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("confirms a token backed by a memo transfer now", async () => {
+    stubAccounts(
+      { [mint]: mintAccount({ mintAuthority: wallet }) },
+      { [TX]: memoTransaction() },
+    );
+    const report = await verifyKyiToken(
+      { ...lookupItem([memoVerification()]), authorities: [memoAuthority] },
+      { rpcUrls, at: ["now"] },
+    );
+    expect(report.at.now?.evidence).toBe("confirmed");
+    const now = report.checks[0]?.at.now;
+    expect(now?.steps.map(({ check, via }) => [check, via])).toEqual([
+      ["claimed sender is the wallet", "offline"],
+      ["transaction succeeded", "rpc"],
+      ["transaction is signed by the sender", "rpc"],
+      ["transaction carries the memo", "rpc"],
+      ["mint account exists", "rpc"],
+      ["mint is owned by a token program", "rpc"],
+      ["account is a token mint", "rpc"],
+      ["mint authority", "rpc"],
+    ]);
+    expect(now?.position).toEqual({ slot: "1" });
+  });
+
+  it("makes no RPC call offline", async () => {
+    const fetch = stubAccounts({});
+    const { proof } = await checkKyiVerification(memoVerification(), solToken);
+    expect(proof?.status).toBe("unverifiable");
+    expect(proof?.reason).toBe("online checks not requested");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("accepts a memo from the legacy program", async () => {
+    const check = await checkMemo(
+      memoTransaction({
+        instructions: [memoInstruction(MEMO, LEGACY_MEMO_PROGRAM)],
+      }),
+    );
+    expect(check.status).toBe("valid");
+  });
+
+  it("rejects a memo written by a program the transaction calls", async () => {
+    const check = await checkMemo(
+      memoTransaction({
+        instructions: [],
+        innerInstructions: [{ index: 0, instructions: [memoInstruction()] }],
+      }),
+    );
+    expect(check.status).toBe("invalid");
+    expect(check.reason).toBe("transaction carries the memo failed");
+  });
+
+  const checkMemoWithRpcError = (code: number) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const { id } = JSON.parse(init.body as string);
+        return Response.json({
+          jsonrpc: "2.0",
+          id,
+          error: { code, message: "RPC error" },
+        });
+      }),
+    );
+    return checkKyiVerification(
+      { ...memoVerification(), authority },
+      solToken,
+      { rpcUrls, at: ["now"] },
+    );
+  };
+
+  it("cannot tell when the RPC keeps no transaction history", async () => {
+    const { at } = await checkMemoWithRpcError(-32011);
+    expect(at.now?.status).toBe("unverifiable");
+    expect(at.now?.reason).toBe(`Solana RPC has no transaction ${TX}`);
+  });
+
+  it("throws on other RPC errors", async () => {
+    await expect(checkMemoWithRpcError(-32019)).rejects.toThrow();
+  });
+
+  it("rejects a memo with extra text", async () => {
+    const check = await checkMemo(
+      memoTransaction({ instructions: [memoInstruction(`${MEMO}!`)] }),
+    );
+    expect(check.status).toBe("invalid");
+    expect(check.reason).toBe("transaction carries the memo failed");
+  });
+
+  it("rejects the memo text from another program", async () => {
+    const check = await checkMemo(
+      memoTransaction({ instructions: [memoInstruction(MEMO, mint)] }),
+    );
+    expect(check.reason).toBe("transaction carries the memo failed");
+  });
+
+  it("rejects a transaction the wallet appears in but did not sign", async () => {
+    const check = await checkMemo(memoTransaction({ signer: mintAuthority }));
+    expect(check.status).toBe("invalid");
+    expect(check.reason).toBe("transaction is signed by the sender failed");
+  });
+
+  it("rejects a sender other than the wallet", async () => {
+    const check = await checkMemo(
+      memoTransaction({ signer: mintAuthority }),
+      memoVerification({ sender: mintAuthority }),
+    );
+    expect(check.status).toBe("invalid");
+    expect(check.reason).toBe("claimed sender is the wallet failed");
+  });
+
+  it("rejects a failed transaction with a serializable report", async () => {
+    const check = await checkMemo(
+      memoTransaction({ err: { InstructionError: [0, { Custom: 1 }] } }),
+    );
+    expect(check.reason).toBe("transaction succeeded failed");
+    expect(() => JSON.stringify(check)).not.toThrow();
+  });
+
+  it("cannot tell when the RPC has no such transaction", async () => {
+    const check = await checkMemo(null);
+    expect(check.status).toBe("unverifiable");
+    expect(check.reason).toBe(`Solana RPC has no transaction ${TX}`);
+  });
+
+  it("cannot check a transfer with no recorded chain", async () => {
+    const check = await checkMemo(
+      memoTransaction(),
+      memoVerification({ caip2: null }),
+    );
+    expect(check.status).toBe("unverifiable");
+    expect(check.reason).toBe("proof material missing");
   });
 });

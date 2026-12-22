@@ -9,7 +9,7 @@ Which checks read chain state at a moment:
 | Chain | Reads chain state | Needs no RPC |
 | --- | --- | --- |
 | EVM | Contract signatures, transfers, `owner` authorities and multisig authorities | Signatures and other authority types |
-| Solana | `mint_authority`, `freeze_authority` and multisig authorities, at `"now"` only | Signatures, other authority types, and every moment except `"now"` |
+| Solana | Memo transfers, `mint_authority`, `freeze_authority` and multisig authorities, at `"now"` only | Signatures, other authority types, and every moment except `"now"` |
 | XRPL | Signature verifications (to read the wallet's keys) and `issuer` authorities | Multisig and other authority types |
 
 A contract signature or transfer is read on the chain it records (`caip2`). Everything else is read on the token's chain.
@@ -30,7 +30,7 @@ The SDK reports what it could check as `valid`, `invalid` or `unverifiable`. Whe
 
 **`invalid`** means a check ran and failed: a signature that doesn't recover or verify, a wallet that isn't the authority or one of its signers, an authority that isn't listed for the token, or chain state that doesn't match. On EVM, a transaction that doesn't exist, a contract call that reverts, or a call to an address with no contract is a failed `on-chain lookup` step. On XRPL, an account that didn't exist at the moment fails its step.
 
-**`unverifiable`** means the SDK couldn't tell either way: missing proof material, a method or authority type it can't check, an expired verification, a moment before the record, or a past moment the RPC or chain can't serve. On EVM, an RPC without state for a past block gives `RPC has no state for block <n>`. On XRPL, a server without a past ledger gives `XRPL server has no ledger <n>`. On Solana, every moment except `"now"` gives `Solana RPC cannot read historical account state`.
+**`unverifiable`** means the SDK couldn't tell either way: missing proof material, a method or authority type it can't check, an expired verification, a moment before the record, or a past moment the RPC or chain can't serve. On EVM, an RPC without state for a past block gives `RPC has no state for block <n>`. On XRPL, a server without a past ledger gives `XRPL server has no ledger <n>`. On Solana, every moment except `"now"` gives `Solana RPC cannot read historical account state`, and a transaction the RPC doesn't have gives `Solana RPC has no transaction <signature>`.
 
 **Throws:**
 
