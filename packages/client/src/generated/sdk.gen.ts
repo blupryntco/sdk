@@ -2,7 +2,7 @@
 
 import type { Client, Options as Options2, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BadgesGetBadgeData, BadgesGetBadgeErrors, BadgesGetBadgeResponses, KyiLookupTokenClaimsData, KyiLookupTokenClaimsErrors, KyiLookupTokenClaimsResponses, KyiLookupTokensData, KyiLookupTokensErrors, KyiLookupTokensResponses, ReferenceGetChainData, ReferenceGetChainErrors, ReferenceGetChainResponses, ReferenceListChainsData, ReferenceListChainsErrors, ReferenceListChainsResponses, ReferenceListRegistriesData, ReferenceListRegistriesErrors, ReferenceListRegistriesResponses } from './types.gen';
+import type { AssetsGetAssetData, AssetsGetAssetErrors, AssetsGetAssetResponses, AssetsLookupTokensData, AssetsLookupTokensErrors, AssetsLookupTokensResponses, AssetsSearchAssetsData, AssetsSearchAssetsErrors, AssetsSearchAssetsResponses, BadgesGetBadgeData, BadgesGetBadgeErrors, BadgesGetBadgeResponses, KyiLookupTokenClaimsData, KyiLookupTokenClaimsErrors, KyiLookupTokenClaimsResponses, KyiLookupTokensData, KyiLookupTokensErrors, KyiLookupTokensResponses, ReferenceGetChainData, ReferenceGetChainErrors, ReferenceGetChainResponses, ReferenceListChainsData, ReferenceListChainsErrors, ReferenceListChainsResponses, ReferenceListRegistriesData, ReferenceListRegistriesErrors, ReferenceListRegistriesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -81,5 +81,38 @@ export const referenceGetChain = <ThrowOnError extends boolean = false>(options:
 export const referenceListRegistries = <ThrowOnError extends boolean = false>(options?: Options<ReferenceListRegistriesData, ThrowOnError>) => (options?.client ?? client).get<ReferenceListRegistriesResponses, ReferenceListRegistriesErrors, ThrowOnError>({
     security: [{ name: 'Authorization', type: 'apiKey' }],
     url: '/reference/v1/registries',
+    ...options
+});
+
+/**
+ * Search assets
+ *
+ * Searches every asset Bluprynt indexes, KYI-verified or not, by name, ticker and description, and returns each with its tokens. Omit `search` to page through all assets. For KYI verification, call `GET /kyi/v1/tokens`.
+ */
+export const assetsSearchAssets = <ThrowOnError extends boolean = false>(options?: Options<AssetsSearchAssetsData, ThrowOnError>) => (options?.client ?? client).get<AssetsSearchAssetsResponses, AssetsSearchAssetsErrors, ThrowOnError>({
+    security: [{ name: 'Authorization', type: 'apiKey' }],
+    url: '/v1/assets',
+    ...options
+});
+
+/**
+ * Get an asset by slug
+ *
+ * Returns one indexed asset with its tokens, KYI-verified or not. Slugs come from `GET /v1/assets` and `GET /v1/tokens`. For KYI verification, call `GET /kyi/v1/tokens`.
+ */
+export const assetsGetAsset = <ThrowOnError extends boolean = false>(options: Options<AssetsGetAssetData, ThrowOnError>) => (options.client ?? client).get<AssetsGetAssetResponses, AssetsGetAssetErrors, ThrowOnError>({
+    security: [{ name: 'Authorization', type: 'apiKey' }],
+    url: '/v1/assets/{slug}',
+    ...options
+});
+
+/**
+ * Look up tokens by address
+ *
+ * Finds indexed tokens by address, optionally narrowed to one chain, and returns each with its asset, KYI-verified or not. For KYI verification, call `GET /kyi/v1/tokens`.
+ */
+export const assetsLookupTokens = <ThrowOnError extends boolean = false>(options: Options<AssetsLookupTokensData, ThrowOnError>) => (options.client ?? client).get<AssetsLookupTokensResponses, AssetsLookupTokensErrors, ThrowOnError>({
+    security: [{ name: 'Authorization', type: 'apiKey' }],
+    url: '/v1/tokens',
     ...options
 });
