@@ -70,6 +70,33 @@ describe("createClient", () => {
     );
   });
 
+  it("lists the on-chain registries", async () => {
+    const registries = {
+      credentials: [
+        {
+          name: "Bluprynt credentials",
+          managed_by: "Bluprynt",
+          deployments: [
+            {
+              protocol: "chainlink",
+              caip2: "eip155:11155111",
+              caip10: "eip155:11155111:0xff75",
+              explorer_url_template: "https://sepolia.etherscan.io/tx/{txHash}",
+            },
+          ],
+        },
+      ],
+      identities: [],
+    };
+    const { requests, fetch } = stub(200, { data: registries });
+    const client = createClient({ apiKey: "k", fetch });
+
+    expect(await client.listRegistries()).toEqual({ data: registries });
+    expect(requests[0]?.url).toBe(
+      "https://integrations.bluprynt.com/reference/v1/registries",
+    );
+  });
+
   it("throws ApiError with the status and body", async () => {
     const body = { statusCode: 401, message: "Invalid API key" };
     const { fetch } = stub(401, body);
