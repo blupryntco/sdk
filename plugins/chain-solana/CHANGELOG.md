@@ -1,5 +1,18 @@
 # @bluprynt/sdk-chain-solana
 
+## 0.2.0
+
+### Minor Changes
+
+- 44490ee: Re-check Solana memo transfers at `"now"`: the transaction succeeded, the sender signed it, and a top-level SPL Memo instruction carries exactly the stored memo. A transaction the RPC doesn't have is `unverifiable`, not `invalid`.
+- 6659375: Re-check Solana signatures recorded as `solana_offchain_v0_signers`: the message behind the full version 0 off-chain header, with an application domain and the signer's public key. A signature with no recorded scheme is now also tried in this format.
+
+### Patch Changes
+
+- Updated dependencies [a70fc0a]
+- Updated dependencies [6659375]
+  - @bluprynt/sdk-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
