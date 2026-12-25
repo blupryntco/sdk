@@ -345,6 +345,46 @@ export type ReferenceRegistryList = {
     data: ReferenceRegistries;
 };
 
+export type Token = {
+    caip19: string;
+    caip2: string;
+    chain_slug: string | null;
+    address: string;
+    symbol: string;
+};
+
+export type AssetWithTokens = {
+    slug: string | null;
+    name: string | null;
+    symbol: string | null;
+    description: string | null;
+    tokens: Array<Token>;
+};
+
+export type AssetPage = {
+    data: Array<AssetWithTokens>;
+    total: number;
+    page: number;
+    limit: number;
+    total_pages: number;
+};
+
+export type Asset = {
+    slug: string | null;
+    name: string | null;
+    symbol: string | null;
+    description: string | null;
+};
+
+export type TokenLookupItem = {
+    token: Token;
+    asset: Asset;
+};
+
+export type TokenLookup = {
+    data: Array<TokenLookupItem>;
+};
+
 export type BadgesGetBadgeData = {
     body?: never;
     path: {
@@ -629,3 +669,169 @@ export type ReferenceListRegistriesResponses = {
 };
 
 export type ReferenceListRegistriesResponse = ReferenceListRegistriesResponses[keyof ReferenceListRegistriesResponses];
+
+export type AssetsSearchAssetsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page size, up to 100
+         */
+        limit?: unknown;
+        /**
+         * Page number, 1-based
+         */
+        page?: unknown;
+        /**
+         * Text matched against name, ticker and description (1–200 characters)
+         */
+        search?: unknown;
+    };
+    url: '/v1/assets';
+};
+
+export type AssetsSearchAssetsErrors = {
+    /**
+     * Invalid query parameters
+     */
+    400: unknown;
+    /**
+     * Unauthorized
+     */
+    401: {
+        message?: string;
+        error?: string;
+        statusCode?: number;
+    };
+    /**
+     * Internal Server Error
+     */
+    500: {
+        message?: string;
+        error?: string;
+        statusCode?: number;
+    };
+    /**
+     * An upstream service is unavailable
+     */
+    502: unknown;
+};
+
+export type AssetsSearchAssetsError = AssetsSearchAssetsErrors[keyof AssetsSearchAssetsErrors];
+
+export type AssetsSearchAssetsResponses = {
+    /**
+     * A page of matching assets
+     */
+    200: AssetPage;
+};
+
+export type AssetsSearchAssetsResponse = AssetsSearchAssetsResponses[keyof AssetsSearchAssetsResponses];
+
+export type AssetsGetAssetData = {
+    body?: never;
+    path: {
+        /**
+         * Asset slug
+         */
+        slug: string;
+    };
+    query?: never;
+    url: '/v1/assets/{slug}';
+};
+
+export type AssetsGetAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: {
+        message?: string;
+        error?: string;
+        statusCode?: number;
+    };
+    /**
+     * Unknown asset slug
+     */
+    404: unknown;
+    /**
+     * Internal Server Error
+     */
+    500: {
+        message?: string;
+        error?: string;
+        statusCode?: number;
+    };
+    /**
+     * An upstream service is unavailable
+     */
+    502: unknown;
+};
+
+export type AssetsGetAssetError = AssetsGetAssetErrors[keyof AssetsGetAssetErrors];
+
+export type AssetsGetAssetResponses = {
+    /**
+     * The asset
+     */
+    200: AssetWithTokens;
+};
+
+export type AssetsGetAssetResponse = AssetsGetAssetResponses[keyof AssetsGetAssetResponses];
+
+export type AssetsLookupTokensData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Chain slug
+         */
+        chain_slug?: unknown;
+        /**
+         * Token address
+         */
+        address: unknown;
+    };
+    url: '/v1/tokens';
+};
+
+export type AssetsLookupTokensErrors = {
+    /**
+     * Missing or invalid query parameters
+     */
+    400: unknown;
+    /**
+     * Unauthorized
+     */
+    401: {
+        message?: string;
+        error?: string;
+        statusCode?: number;
+    };
+    /**
+     * No indexed token matches; body is `{ "data": [] }`
+     */
+    404: TokenLookup;
+    /**
+     * Internal Server Error
+     */
+    500: {
+        message?: string;
+        error?: string;
+        statusCode?: number;
+    };
+    /**
+     * An upstream service is unavailable
+     */
+    502: unknown;
+};
+
+export type AssetsLookupTokensError = AssetsLookupTokensErrors[keyof AssetsLookupTokensErrors];
+
+export type AssetsLookupTokensResponses = {
+    /**
+     * Matching tokens
+     */
+    200: TokenLookup;
+};
+
+export type AssetsLookupTokensResponse = AssetsLookupTokensResponses[keyof AssetsLookupTokensResponses];
