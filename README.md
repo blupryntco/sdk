@@ -61,7 +61,8 @@ pnpm lint
   build → typecheck → test → lint.
 - **`.github/workflows/release.yml`** — on push to `main`: the Changesets action opens/updates a
   "Version Packages" PR as changesets accumulate, and publishes to npm when that PR merges.
-  Requires an `NPM_TOKEN` repo secret; `GITHUB_TOKEN` is provided automatically.
+  Publishes with [npm trusted publishing](https://docs.npmjs.com/trusted-publishers), so there is no
+  npm token. A new package must already exist on npm and list `release.yml` as its trusted publisher.
 - **`.github/workflows/api-spec.yml`** — daily: regenerates `@bluprynt/sdk-client` from the
   public API's OpenAPI spec and opens a PR if it changed. Its build/typecheck/test run in the same
   job, since PRs opened with `GITHUB_TOKEN` don't trigger CI.

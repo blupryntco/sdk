@@ -12,7 +12,7 @@ jobs:
     permissions:
       contents: write # push version-bump commits / tags
       pull-requests: write # open the "Version Packages" PR
-      id-token: write # npm provenance
+      id-token: write # npm trusted publishing and provenance
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -20,7 +20,6 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
-          registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
       # Opens/updates a "Version Packages" PR when changesets exist;
       # publishes to npm when that PR is merged (changesets consumed).
@@ -30,5 +29,4 @@ jobs:
           publish: pnpm run release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
