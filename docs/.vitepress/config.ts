@@ -48,6 +48,10 @@ export default defineConfig({
         ],
       },
       {
+        text: "Examples",
+        items: [{ text: "Veda strategist guardrail", link: "/examples/veda" }],
+      },
+      {
         text: "Reference",
         items: [
           { text: "EVM checks", link: "/reference/evm" },
