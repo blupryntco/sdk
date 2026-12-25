@@ -5,14 +5,24 @@ import {
   kyiLookupTokens,
   referenceGetChain,
   referenceListChains,
+  referenceListRegistries,
 } from "./generated/sdk.gen";
 import type {
   BadgesGetBadgeData,
   ReferenceChain,
   ReferenceChainList,
+  ReferenceCredentialRegistry,
+  ReferenceIdentityRegistry,
+  ReferenceRegistryList,
 } from "./generated/types.gen";
 
-export type { ReferenceChain, ReferenceChainList };
+export type {
+  ReferenceChain,
+  ReferenceChainList,
+  ReferenceCredentialRegistry,
+  ReferenceIdentityRegistry,
+  ReferenceRegistryList,
+};
 
 export const DEFAULT_BASE_URL = "https://integrations.bluprynt.com";
 
@@ -47,6 +57,8 @@ export interface BlupryntClient {
   listChains(): Promise<ReferenceChainList>;
   /** `GET /reference/v1/chains/{caip2}`. `undefined` for a CAIP-2 id Bluprynt doesn't know. */
   getChain(caip2: string): Promise<ReferenceChain | undefined>;
+  /** `GET /reference/v1/registries`. Bluprynt's on-chain credential and identity registries. Changes rarely; cache it. */
+  listRegistries(): Promise<ReferenceRegistryList>;
   /** `GET /api/v1/badges/{credential_type}`. */
   getBadge(type: BadgeCredentialType, options?: BadgeOptions): Promise<Blob>;
 }
@@ -78,6 +90,7 @@ export function createClient({
     listChains: () => unwrap(referenceListChains({ client })),
     getChain: (caip2) =>
       unwrap(referenceGetChain({ client, path: { caip2 } }), () => undefined),
+    listRegistries: () => unwrap(referenceListRegistries({ client })),
     getBadge: (type, options) =>
       unwrap(
         badgesGetBadge({

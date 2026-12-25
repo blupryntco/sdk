@@ -49,6 +49,26 @@ Each chain has a `caip2` ID, a `slug`, a `name` and `mainnet`. Use the `slug` as
 
 A chain in this list is one Bluprynt can identify. It doesn't mean Bluprynt has indexed tokens on it. The list changes rarely. Fetch it once and cache it.
 
+## List registries
+
+```ts
+const { data } = await client.listRegistries();
+const sepolia = data.identities
+  .flatMap((registry) => registry.deployments)
+  .filter((deployment) => deployment.caip2 === "eip155:11155111");
+```
+
+The result lists the registries Bluprynt publishes to on-chain, split into `credentials` and `identities`. Each registry has a `name`, a `managed_by`, and its `deployments`. A deployment has the chain's `caip2`, the registry's [CAIP-10](/reference/glossary#caip) account in `caip10`, a `protocol`, and an `explorer_url_template` with a `{txHash}` placeholder.
+
+| `protocol` | What the deployment is | Extra fields |
+| --- | --- | --- |
+| `chainlink` | A Chainlink ACE registry contract | `identity_types`, on identity registries only |
+| `eas` | An EAS contract | `eas_schema_uid` |
+| `sas` | A Solana Attestation Service program | `sas_schema_pda`, `sas_credential_pda` |
+| `xrpl` | An XRPL account that issues native credentials | None |
+
+Credential deployments are a union on `protocol`, so a check on `deployment.protocol` narrows the type. Use the addresses to read the registries from a contract or an indexer. Like chains, the list changes rarely: fetch it once and cache it.
+
 ## Get a badge image
 
 ```ts

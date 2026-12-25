@@ -24,6 +24,7 @@ const client = createClient({
 const lookup = await client.lookupTokens({ caip19: "eip155:1/erc20:0xa0b8…" });
 const { data: chains } = await client.listChains();
 const chain = await client.getChain("eip155:1"); // undefined if unknown
+const { data: registries } = await client.listRegistries(); // on-chain credential and identity registries
 const badge = await client.getBadge("kyi_verified", { format: "svg" }); // Blob
 ```
 
