@@ -67,7 +67,7 @@ Build the tree with Veda's `MerkleTreeHelper`, in boring-vault's `test/resources
 
 ```sh
 pnpm build
-BLUPRYNT_API_KEY=… RPC_URL=… pnpm --filter @bluprynt/sdk-example-veda check eip155:11155111 0xToken1 0xToken2
+BLUPRYNT_API_KEY=… RPC_URL=… node examples/veda/src/check.ts eip155:11155111 0xToken1 0xToken2
 ```
 
 ```text
@@ -84,6 +84,7 @@ It exits with `0` when every token is verified, `2` when one isn't, and `1` on b
 
 - **Fail-closed.** If a registry reverts, for example after an upgrade, every swap through this decoder reverts, exits included.
 - **Bluprynt controls the registries.** They are upgradeable (UUPS) proxies, and Bluprynt's owner key can upgrade them.
-- **The registries map addresses, not chains.** The asset IdentityRegistry maps an address to a ccid with no chain id. Bluprynt registers a token only in the registry on the token's own chain, so use the registries for the chain the vault runs on.
+- **The registries map addresses, not chains.** The asset IdentityRegistry maps an address to a ccid with no chain id. An address verified on one chain can also be registered in another chain's registry, where the same address may hold a different contract. Before you add a leaf, confirm that the token was verified on the chain the vault runs on.
+- **Verified means the address maps to a KYI-verified asset, not that it is the asset's token.** The asset's wallets are registered under the same ccid, so they pass the check too. Confirm the token address itself before you add a leaf.
 - **Only calls with the token in the calldata are covered.** Leaves for other protocols aren't gated by this decoder.
 - **ETH-in swaps** need their own leaf with `valueNonZero = true`.
