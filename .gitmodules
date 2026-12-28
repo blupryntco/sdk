@@ -1,0 +1,3 @@
+[submodule "examples/veda/lib/forge-std"]
+	path = examples/veda/lib/forge-std
+	url = https://github.com/foundry-rs/forge-std

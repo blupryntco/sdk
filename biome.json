@@ -7,6 +7,9 @@
       "!**/dist",
       "!examples/chains/output",
       "!examples/chains/src/fixtures",
+      "!examples/veda/lib",
+      "!examples/veda/out",
+      "!examples/veda/cache",
       "!packages/client/openapi.json",
       "!packages/client/src/generated"
     ]
