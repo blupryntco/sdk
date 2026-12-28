@@ -43,9 +43,29 @@ The decoder covers Uniswap's SwapRouter02:
 
 Veda's own Uniswap decoder targets the original SwapRouter, whose selectors differ (`0x414bf389`, `0xc04b8d59`). That router isn't covered.
 
+## Deployments
+
+Two copies run on Sepolia, one per set of Bluprynt registries:
+
+| Registries | Decoder | Asset identity registry | Credential registry |
+| --- | --- | --- | --- |
+| Production | [`0xC1D8FA6619C8Aa4375c81d8d9aF512b6762eD259`](https://sepolia.etherscan.io/address/0xC1D8FA6619C8Aa4375c81d8d9aF512b6762eD259) | `0x6207f2AF14B2b17E3062205003a2A345ED25198c` | `0x7b889e0314330Ba65d7206DbceD30f23dBb59F1E` |
+| Staging | [`0x6f6fC9089f7Cea1CE0963d1b8107cf4d87bF8df7`](https://sepolia.etherscan.io/address/0x6f6fC9089f7Cea1CE0963d1b8107cf4d87bF8df7) | `0x63094BDB23d1Fe39679f7b12416DcA74AA8f9653` | `0xff7589954acAD74E2cb3D4a05cc4B10d35eb9d85` |
+
+Try the staging copy with `cast`. A swap into a KYI-verified test token returns the packed addresses:
+
+```sh
+cast call 0x6f6fC9089f7Cea1CE0963d1b8107cf4d87bF8df7 \
+  "exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))(bytes)" \
+  "(0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14,0x0cFD4022408226433bb2f0D8d598a40150165721,3000,0x000000000000000000000000000000000000dEaD,1000000000000000000,0,0)" \
+  --rpc-url $SEPOLIA_RPC_URL
+```
+
+Swap the two tokens, so the output is WETH, which has no Bluprynt identity, and the call reverts with `NotKyiVerified(0xfFf9…6B14)`.
+
 ## Add leaves for it
 
-Deploy the decoder with the registry addresses for your chain. `check.ts`, below, prints them:
+To deploy your own copy, use the registry addresses for your chain. `check.ts`, below, prints them:
 
 ```sh
 forge create src/KyiSwapDecoder.sol:KyiSwapDecoder \
