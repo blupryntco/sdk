@@ -32,7 +32,7 @@ It hashes those addresses, together with the decoder, the target, the value flag
 
 On failure the decoder reverts with `NotKyiVerified(token)`.
 
-Only the output token is checked. Selling a token that has lost its credential stays possible, so the strategist can exit a position.
+Only the output token is checked, so a token that has lost its credential can still be sold into a verified one. Selling into a base asset with no Bluprynt identity, such as WETH, reverts too. Give exit swaps their own leaves through another decoder, such as Veda's Uniswap decoder, so the strategist can always leave a position.
 
 The decoder covers Uniswap's SwapRouter02:
 
