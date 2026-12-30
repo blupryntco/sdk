@@ -18,7 +18,7 @@ export async function fetchDocument(
 ): Promise<Record<string, unknown> | undefined> {
   const id = cid.replace(/^ipfs:\/\//, "");
   if (!CID.test(id)) throw new Error(`Not a CID: ${cid}`);
-  const response = await fetch(`${baseUrl}/documents/${id}`);
+  const response = await fetch(`${baseUrl.replace(/\/$/, "")}/documents/${id}`);
   if (response.status === 404) return undefined;
   if (!response.ok) {
     throw new Error(`Bluprynt registry responded ${response.status}`);

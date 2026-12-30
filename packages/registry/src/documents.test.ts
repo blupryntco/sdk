@@ -29,6 +29,19 @@ describe("fetchDocument", () => {
     );
   });
 
+  it("accepts a baseUrl with a trailing slash", async () => {
+    const fetch = respond({});
+
+    await fetchDocument(CID, {
+      fetch,
+      baseUrl: "https://registry.bluprynt.com/",
+    });
+
+    expect(fetch.mock.calls[0]?.[0]).toBe(
+      `https://registry.bluprynt.com/documents/${CID}`,
+    );
+  });
+
   it("gives undefined for an unknown CID", async () => {
     expect(
       await fetchDocument(CID, { fetch: respond({}, 404) }),
