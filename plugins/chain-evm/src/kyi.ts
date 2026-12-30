@@ -40,6 +40,7 @@ import {
   TransactionNotFoundError,
   TransactionReceiptNotFoundError,
 } from "viem";
+import { readAceCredentials } from "./ace.js";
 
 const ownableAbi = parseAbi(["function owner() view returns (address)"]);
 const safeAbi = parseAbi([
@@ -56,6 +57,8 @@ export const evmKyi: KyiChainChecker = {
   checkProof,
   checkVerificationAt,
   checkAuthorityAt,
+  readKyiCredentials: (token, registries, options) =>
+    readAceCredentials(client(token.caip2, options), token, registries),
   session: (options, run) => {
     const scoped = { ...options };
     sessions.set(scoped, new Reads());
