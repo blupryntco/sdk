@@ -6,7 +6,9 @@ import type {
   KyiAuthority,
   KyiEvidence,
   KyiMoment,
+  KyiOnchainIdentity,
   KyiPosition,
+  KyiRegistries,
   KyiReport,
   KyiSummary,
   KyiToken,
@@ -58,6 +60,12 @@ export interface KyiChainChecker {
     at: KyiInstant,
     options: KyiCheckOptions,
   ): Promise<CheckResult>;
+  /** The token's on-chain identity and KYI credentials now; undefined when it has no identity. */
+  readKyiCredentials?(
+    token: KyiToken,
+    registries: KyiRegistries,
+    options: KyiCheckOptions,
+  ): Promise<KyiOnchainIdentity | undefined>;
 }
 
 export interface KyiVerifyOptions extends KyiCheckOptions {

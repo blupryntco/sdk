@@ -333,6 +333,21 @@ describe("checkKyiVerification", () => {
     );
   });
 
+  it("is unverifiable when a memo transfer comes without its memo", async () => {
+    mockRpc({ from: account.address, to: recipient, value: 0n });
+    const v = verification({
+      type: "transfer",
+      kind: "memo",
+      caip2: "eip155:1",
+      transaction_hash: txHash,
+      sender: account.address,
+      recipient,
+    } as KyiVerification["method"]);
+    expect((await checkKyiVerification(v, evmToken, now)).at.now).toMatchObject(
+      { status: "unverifiable", reason: "proof material missing" },
+    );
+  });
+
   it("throws when the chain RPC is not configured", async () => {
     const v = verification(amountTransfer("1230"));
     await expect(

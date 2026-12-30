@@ -20,9 +20,6 @@ import {
 import {
   type Address,
   BaseError,
-  ContractFunctionExecutionError,
-  ContractFunctionRevertedError,
-  ContractFunctionZeroDataError,
   createPublicClient,
   erc20Abi,
   type Hex,
@@ -40,6 +37,7 @@ import {
   TransactionNotFoundError,
   TransactionReceiptNotFoundError,
 } from "viem";
+import { isRevert, readAceCredentials } from "./ace.js";
 
 const ownableAbi = parseAbi(["function owner() view returns (address)"]);
 const safeAbi = parseAbi([
@@ -56,6 +54,8 @@ export const evmKyi: KyiChainChecker = {
   checkProof,
   checkVerificationAt,
   checkAuthorityAt,
+  readKyiCredentials: (token, registries, options) =>
+    readAceCredentials(client(token.caip2, options), token, registries),
   session: (options, run) => {
     const scoped = { ...options };
     sessions.set(scoped, new Reads());
@@ -268,7 +268,7 @@ async function checkMemoTransfer(
   options: KyiCheckOptions,
 ): Promise<void> {
   const { caip2, transaction_hash, sender, recipient, memo } = method;
-  if (!caip2) return t.skip("proof material missing");
+  if (!caip2 || !memo) return t.skip("proof material missing");
   t.address("claimed sender is the wallet", wallet, sender);
 
   const found = await fetchTx(t, caip2, transaction_hash, at, options);
@@ -518,12 +518,7 @@ async function onchain(
     if (
       err instanceof TransactionNotFoundError ||
       err instanceof TransactionReceiptNotFoundError ||
-      (err instanceof ContractFunctionExecutionError &&
-        err.walk(
-          (e) =>
-            e instanceof ContractFunctionRevertedError ||
-            e instanceof ContractFunctionZeroDataError,
-        ))
+      isRevert(err)
     ) {
       t.check("on-chain lookup", false, undefined, err.shortMessage);
       return;

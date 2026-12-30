@@ -143,6 +143,38 @@ export interface KyiPosition {
   time?: string;
 }
 
+export interface KyiRegistryDeployment {
+  protocol: string;
+  caip2: string;
+  caip10: string;
+  identity_types?: string[];
+}
+
+/** Bluprynt's on-chain registries; the `data` of `client.listRegistries()` fits. */
+export interface KyiRegistries {
+  identities: { deployments: KyiRegistryDeployment[] }[];
+  credentials: { deployments: KyiRegistryDeployment[] }[];
+}
+
+/** A KYI credential as one on-chain registry holds it. */
+export interface KyiCredentialRecord {
+  /** CAIP-10 of the credential registry. */
+  registry: string;
+  /** Whether the registry itself currently validates the credential; null when it couldn't be read. */
+  live: boolean | null;
+  /** DID of this deployment of the credential; null when the registry holds none. */
+  did: string | null;
+}
+
+/** The identity a token is registered to on-chain, with its KYI credentials. */
+export interface KyiOnchainIdentity {
+  ccid: string;
+  /** CAIP-10 of the identity registry. */
+  registry: string;
+  credentials: KyiCredentialRecord[];
+  position: KyiPosition;
+}
+
 export interface CheckResult {
   status: "valid" | "invalid" | "unverifiable";
   reason?: string;

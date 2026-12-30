@@ -6,6 +6,11 @@ export {
   fetchDocument,
 } from "./documents.js";
 export {
+  type KyiCredentialReport,
+  type VerifyKyiCredentialOptions,
+  verifyKyiCredential,
+} from "./kyi-credential.js";
+export {
   BLUPRYNT_ISSUER,
   type VerifyCredentialOptions,
   verifyCredential,

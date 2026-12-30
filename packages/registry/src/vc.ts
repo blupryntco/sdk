@@ -60,7 +60,7 @@ export const documentLoader = async (url: string) => {
 
 const webResolver = new Resolver(getResolver());
 
-async function resolveDidWeb(did: string): Promise<unknown> {
+export async function resolveDidWeb(did: string): Promise<unknown> {
   const { didDocument } = await webResolver.resolve(did);
   return didDocument;
 }
