@@ -20,6 +20,23 @@ result.steps; // each check, in order
 
 `credential` is the parsed VC JSON from IPFS.
 
+## Fetch a document
+
+`fetchDocument` gets a document by its CID from Bluprynt's registry. It needs no API key and works in the browser.
+
+```ts
+import { fetchDocument, verifyCredential } from "@bluprynt/sdk-registry";
+
+const credential = await fetchDocument("ipfs://bafkrei…");
+if (credential) {
+  const result = await verifyCredential(credential);
+}
+```
+
+It takes a CID, bare or as `ipfs://<cid>`, and throws on anything else. The CID must be a CIDv0 (`Qm…`) or a CIDv1 in lowercase base32 (`b…`), without a path after it. It returns `undefined` when the registry doesn't have the document, and throws when the request fails. Set `baseUrl` to fetch from another registry, or `fetch` to use your own client. A document from another registry has another issuer, so pass that issuer in `issuers` when you verify it.
+
+`fetchDocument` doesn't hash the document against its CID, so always pass the result to `verifyCredential`. That proves who signed the document, not that it's the one the CID names: compare its `id` and `credentialSubject.id` with what you expect. Documents published before Bluprynt signed them have no proof, and `verifyCredential` rejects them: nothing in the SDK vouches for their content.
+
 ## What it checks
 
 The checks run in order and stop at the first failure.

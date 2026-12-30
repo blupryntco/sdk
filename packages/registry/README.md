@@ -11,11 +11,18 @@ npm install @bluprynt/sdk-registry
 ```
 
 ```ts
-import { verifyCredential } from "@bluprynt/sdk-registry";
+import { fetchDocument, verifyCredential } from "@bluprynt/sdk-registry";
 
-const result = await verifyCredential(credential);
-result.status; // "valid" | "invalid" | "unverifiable"
+const credential = await fetchDocument("ipfs://bafkrei…");
+if (credential) {
+  const result = await verifyCredential(credential);
+  result.status; // "valid" | "invalid" | "unverifiable"
+}
 ```
+
+`fetchDocument` gets a published document by its IPFS CID. It needs no API key.
+It doesn't check that the content matches the CID, so compare the document's `id` and
+`credentialSubject.id` with what you expect.
 
 Everything Bluprynt publishes to IPFS is a W3C verifiable credential (VC). `verifyCredential`
 tells whether one was really published by Bluprynt: it's well-formed, comes from an accepted
