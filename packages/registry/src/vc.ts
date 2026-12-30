@@ -7,6 +7,7 @@ import { contexts as multikeyContexts } from "@digitalbazaar/multikey-context";
 import * as vc from "@digitalbazaar/vc";
 import { Resolver } from "did-resolver";
 import { getResolver } from "web-did-resolver";
+import { bitAt, didWebHost } from "./status.js";
 
 export const BLUPRYNT_ISSUER = "did:web:registry.bluprynt.com";
 
@@ -17,11 +18,27 @@ export interface VerifyCredentialOptions {
   resolveDid?: (did: string) => Promise<unknown>;
   /** Moment `validFrom` / `validUntil` are checked against; defaults to now. */
   now?: Date;
+  /** Fetches the status lists named in `credentialStatus`. */
+  fetch?: typeof fetch;
 }
 
 interface DidDocument {
+  id?: string;
   verificationMethod?: { id: string }[];
 }
+
+interface StatusEntry {
+  type?: unknown;
+  statusPurpose?: unknown;
+  statusSize?: unknown;
+  statusListIndex?: unknown;
+  statusListCredential?: unknown;
+}
+
+const STATUS_CHECKS = new Map<unknown, string>([
+  ["revocation", "credential is not revoked"],
+  ["suspension", "credential is not suspended"],
+]);
 
 const contexts = new Map<string, unknown>([
   ...credentialsContexts,
@@ -54,6 +71,7 @@ function didLoader(resolveDid: (did: string) => Promise<unknown>) {
     const [did = url] = url.split("#");
     const document = (await resolveDid(did)) as DidDocument | null;
     if (!document) throw new Error(`Could not resolve ${did}`);
+    if (document.id !== did) throw new Error(`${did} is not ${document.id}`);
     if (did === url) return loaded(url, document);
     const method = document.verificationMethod?.find((m) => m.id === url);
     if (!method) throw new Error(`${did} has no verification method ${url}`);
@@ -71,17 +89,55 @@ const issuerOf = (credential: Record<string, unknown>) => {
     : issuer;
 };
 
-/** Whether a VC from IPFS was really published by an accepted issuer: well-formed, and signed by that issuer's assertion key. */
-export async function verifyCredential(
+async function readStatus(
+  entry: StatusEntry,
+  issuer: string,
+  resolveDid: (did: string) => Promise<unknown>,
+  fetch: typeof globalThis.fetch,
+): Promise<boolean> {
+  const url = String(entry.statusListCredential);
+  const index = String(entry.statusListIndex);
+  if (!/^\d+$/.test(index)) throw new Error(`Bad status index ${index}`);
+  const { protocol, host } = new URL(url);
+  if (protocol !== "https:" || host !== didWebHost(issuer)) {
+    throw new Error(`${url} is not on the issuer's host`);
+  }
+
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} responded ${response.status}`);
+  const list = (await response.json()) as Record<string, unknown>;
+  if (list.credentialStatus) throw new Error(`${url} has a status of its own`);
+
+  const t = new CheckTrail();
+  await checkCredential(t, list, { issuers: [issuer], resolveDid });
+  const { status, reason } = t.result();
+  if (status !== "valid") throw new Error(`${url}: ${reason}`);
+
+  const subject = list.credentialSubject as {
+    statusPurpose?: unknown;
+    encodedList?: unknown;
+  };
+  if (
+    list.id !== url ||
+    ![list.type].flat().includes("BitstringStatusListCredential") ||
+    ![subject.statusPurpose].flat().includes(entry.statusPurpose)
+  ) {
+    throw new Error(`${url} is not the ${entry.statusPurpose} list`);
+  }
+  return bitAt(String(subject.encodedList), Number(index));
+}
+
+/** Runs `verifyCredential`'s checks on an existing trail. */
+export async function checkCredential(
+  t: CheckTrail,
   credential: Record<string, unknown>,
   {
     issuers = [BLUPRYNT_ISSUER],
     resolveDid = resolveDidWeb,
     now = new Date(),
+    fetch = globalThis.fetch,
   }: VerifyCredentialOptions = {},
-): Promise<CheckResult> {
-  const t = new CheckTrail();
-
+): Promise<void> {
   let shapeError: unknown;
   try {
     vc._checkCredential({ credential, now });
@@ -96,52 +152,85 @@ export async function verifyCredential(
       shapeError instanceof Error ? shapeError.message : undefined,
     )
   ) {
-    return t.result();
+    return;
   }
 
   const issuer = issuerOf(credential);
-  if (
-    !t.check(
-      "issuer is accepted",
-      typeof issuer === "string" && issuers.includes(issuer),
-      issuers,
-      issuer,
-    )
-  ) {
-    return t.result();
+  const accepted = typeof issuer === "string" && issuers.includes(issuer);
+  if (!t.check("issuer is accepted", accepted, issuers, issuer) || !accepted) {
+    return;
   }
 
   t.via = "web";
   let unresolved: string | undefined;
   const resolved = new Map<string, Promise<unknown>>();
-  const { verified, error } = await vc.verifyCredential({
+  const resolveOnce = async (did: string) => {
+    if (!resolved.has(did)) {
+      resolved.set(
+        did,
+        resolveDid(did).catch(() => null),
+      );
+    }
+    return resolved.get(did);
+  };
+  const { results = [], error } = await vc.verifyCredential({
     credential,
     suite: new DataIntegrityProof({ cryptosuite: createVerifyCryptosuite() }),
     documentLoader: didLoader(async (did) => {
-      if (!resolved.has(did)) {
-        resolved.set(
-          did,
-          resolveDid(did).catch(() => null),
-        );
-      }
-      const document = await resolved.get(did);
+      const document = await resolveOnce(did);
       if (!document) unresolved = did;
       return document;
     }),
     now,
     checkStatus: async () => ({ verified: true }),
   });
-  if (unresolved) {
-    t.skip(`could not resolve ${unresolved}`);
-    return t.result();
-  }
-  t.check(
-    "proof verifies",
-    verified,
-    undefined,
-    error instanceof Error ? error.message : undefined,
+  const proven = results.some(
+    (r) => r.verified && !r.verificationMethod?.revoked,
   );
+  const provenByRevokedKey = results.some(
+    ({ purposeResult, verificationMethod: key }) =>
+      purposeResult && key?.revoked && key.id.startsWith(`${issuer}#`),
+  );
+  if (!proven && provenByRevokedKey) return t.skip("signing key is revoked");
+  if (!proven && unresolved) {
+    return t.skip(`could not resolve ${unresolved}`);
+  }
+  if (
+    !t.check(
+      "proof verifies",
+      proven,
+      undefined,
+      error instanceof Error ? error.message : undefined,
+    )
+  ) {
+    return;
+  }
 
-  if (credential.credentialStatus) t.skip("credentialStatus not checked");
+  const entries = [credential.credentialStatus ?? []].flat() as StatusEntry[];
+  for (const entry of entries) {
+    const check = STATUS_CHECKS.get(entry.statusPurpose);
+    if (
+      entry.type !== "BitstringStatusListEntry" ||
+      (entry.statusSize ?? 1) !== 1 ||
+      !check
+    ) {
+      t.skip("credentialStatus not supported");
+      continue;
+    }
+    try {
+      t.check(check, !(await readStatus(entry, issuer, resolveOnce, fetch)));
+    } catch {
+      t.skip(`could not read status list ${entry.statusListCredential}`);
+    }
+  }
+}
+
+/** Whether a VC from IPFS was really published by an accepted issuer and still holds: well-formed, signed by that issuer's assertion key, and neither revoked nor suspended. */
+export async function verifyCredential(
+  credential: Record<string, unknown>,
+  options?: VerifyCredentialOptions,
+): Promise<CheckResult> {
+  const t = new CheckTrail();
+  await checkCredential(t, credential, options);
   return t.result();
 }
