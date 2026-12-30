@@ -236,18 +236,17 @@ export async function verifyKyiCredential(
       );
     }
     const account = `${caip2}:${address}`;
-    const listed = deployments.find(
-      (d) =>
-        d.addressKind === "account" &&
-        d.status !== "removed" &&
-        sameId(d.account, account),
+    const entries = deployments.filter((d) => sameId(d.account, account));
+    if (!entries.length) return t.skip("token is not listed in the identity");
+    const listed = entries.find(
+      (d) => d.addressKind === "account" && d.status !== "removed",
     );
     t.via = "web";
     t.check(
       "token is an account of the identity",
       !!listed,
-      account,
-      listed?.account,
+      "account",
+      entries.map(({ addressKind, status }) => ({ addressKind, status })),
     );
     if (listed) await readDeployment(t, listed);
   };

@@ -544,6 +544,18 @@ describe("the identity", () => {
       },
     ],
     [
+      "it publishes nothing yet",
+      "token is not listed in the identity",
+      (w) => {
+        w.dids[identityDid] = { id: identityDid, service: [] };
+      },
+    ],
+    [
+      "it doesn't list the token",
+      "token is not listed in the identity",
+      (w) => deployments(w).shift(),
+    ],
+    [
       "the token's link isn't published yet",
       "no document published",
       (w) => {

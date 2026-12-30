@@ -52,6 +52,7 @@ These reasons don't count against the token:
 - `no document linked on-chain`: the credential was registered without a link to its document.
 - `document is unsigned`: the document was published before Bluprynt signed them.
 - `document <cid> not found`, `no document published` or `could not resolve <did>`: a document is missing, or not published yet.
+- `token is not listed in the identity`: the token was registered before Bluprynt published identities, or its entry isn't published yet. A token whose entry was removed, or that is listed as a wallet, is `invalid`.
 - `controllers` is empty: no published wallet has a proof for this token.
 - The wallet's proof has expired, or the SDK [can't read its authority](/reference/evm#authorities) on-chain.
 
