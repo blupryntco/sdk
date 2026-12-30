@@ -30,9 +30,9 @@ report?.evidence; // "confirmed" | "contradicted" | "inconclusive"
 | Result | When |
 | --- | --- |
 | `undefined` | The token has no KYI credential on-chain. That doesn't contradict anything: a token can pass KYI without one |
-| `confirmed` | The credential and the identity are valid, at least one controlling wallet is valid now, and nothing is invalid |
-| `contradicted` | Something was checked and didn't hold |
-| `inconclusive` | Nothing contradicts the credential, but something couldn't be checked |
+| `confirmed` | The credential and the identity are valid, at least one controlling wallet is valid now, and nothing contradicts them |
+| `contradicted` | The credential, the identity, a wallet's document or a wallet's proof was checked and didn't hold |
+| `inconclusive` | Nothing contradicts the credential, but something couldn't be checked, or no published wallet matches the chain now |
 
 The report says what was checked:
 
@@ -44,6 +44,12 @@ The report says what was checked:
 | `controllers` | One check per proof that a published wallet controls this token, made like [`checkKyiVerification`](/sdk/report#checks) at `"now"`. A wallet whose own document can't be verified has `method: "document"` |
 
 `credential` and `identity` have a `status`, a `reason` and `steps`, as in [Checking published data](/sdk/published-data#what-it-checks). If a chain has several credential registries, `credential` is the best result among them.
+
+### Outdated wallets
+
+A wallet can stay published after the chain has moved on: the token got a new owner, or a Safe changed its signers. Its proof still holds, but its `at.now` is `invalid`. That doesn't contradict the token. The report is `confirmed` if another wallet is valid now, and `inconclusive` if none is.
+
+So `inconclusive` can also mean that control of the token moved to a wallet Bluprynt hasn't published. If that matters to you, look for an `invalid` `at.now` in `controllers`.
 
 ## When it's inconclusive
 

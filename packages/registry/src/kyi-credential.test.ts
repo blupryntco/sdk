@@ -171,6 +171,7 @@ const world = () => ({
   control: valid,
   controlError: undefined as Error | undefined,
   authority: valid,
+  formerAuthority: undefined as string | undefined,
   input: caip19,
 });
 
@@ -275,7 +276,8 @@ async function verify(change: (w: World) => void = () => {}) {
       if (w.controlError) throw w.controlError;
       return w.control;
     },
-    checkAuthorityAt: async () => w.authority,
+    checkAuthorityAt: async (a) =>
+      a.address === w.formerAuthority ? invalid : w.authority,
   };
   const report = await verifyKyiCredential(w.input, {
     chains: [checker],
@@ -674,12 +676,53 @@ describe("the controlling wallet", () => {
     ]);
   });
 
-  it("contradicts when it no longer controls the token", async () => {
+  it("is inconclusive, and shown as invalid, when it no longer controls the token", async () => {
     const report = await reportFor((w) => {
       w.authority = invalid;
     });
 
+    expect(report?.evidence).toBe("inconclusive");
+    expect(report?.controllers).toMatchObject([
+      { proof: { status: "valid" }, at: { now: { status: "invalid" } } },
+    ]);
+  });
+
+  it("confirms when an outdated authority is listed next to a current one", async () => {
+    const former = address(0x55);
+    const report = await reportFor((w) => {
+      w.formerAuthority = former;
+      const outdated = evidence();
+      Object.assign(outdated.authority, { address: former, signers: [WALLET] });
+      edit(w, DOCS.wallet, { evidence: [outdated, evidence()] });
+    });
+
+    expect(report?.evidence).toBe("confirmed");
+    expect(report?.controllers.map((c) => c.at.now?.status)).toEqual([
+      "invalid",
+      "valid",
+    ]);
+  });
+
+  it("contradicts when its transfer doesn't match the transaction", async () => {
+    const report = await reportFor((w) => {
+      w.proof = unverifiable;
+      w.control = invalid;
+      edit(w, DOCS.wallet, {
+        evidence: [
+          evidence({
+            method: {
+              type: "transfer",
+              kind: "amount",
+              transaction_hash: "0x12",
+              sender: WALLET,
+            },
+          }),
+        ],
+      });
+    });
+
     expect(report?.evidence).toBe("contradicted");
+    expect(report?.controllers[0]?.proof?.reason).toBe("stub failed");
   });
 
   it("contradicts when its proof doesn't hold", async () => {

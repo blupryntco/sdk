@@ -281,7 +281,26 @@ export async function verifyKyiCredential(
         at: { now: t.result() },
       };
     }
-    return checkKyiVerification(verification, token, { rpcUrls, at: ["now"] });
+    const check = await checkKyiVerification(verification, token, {
+      rpcUrls,
+      at: ["now"],
+    });
+    if (
+      verification.method.type !== "transfer" ||
+      check.proof?.status === "invalid" ||
+      check.at.now?.status !== "invalid"
+    ) {
+      return check;
+    }
+    const transfer = await checker.checkVerificationAt(
+      verification,
+      token,
+      { label: "now", time: "now" },
+      { rpcUrls },
+    );
+    return transfer.status === "invalid"
+      ? { ...check, proof: transfer }
+      : check;
   };
 
   const checkWallet = async (deployment: Deployment): Promise<ClaimCheck[]> => {
@@ -389,7 +408,7 @@ function evidenceOf(
   const results = [
     credential,
     identity,
-    ...controllers.flatMap((c) => [c.proof, c.at.now]),
+    ...controllers.map((c) => c.proof ?? c.at.now),
   ];
   if (results.some((r) => r?.status === "invalid")) return "contradicted";
   return credential.status === "valid" &&
