@@ -16,6 +16,17 @@ describe("fetchDocument", () => {
     );
   });
 
+  it("accepts a CIDv0", async () => {
+    const cid = "QmYwAPJzv5CZsnA625s3Xf2nemtYgPpHdWEz79ojWnPbdG";
+    const fetch = respond({});
+
+    await fetchDocument(cid, { fetch });
+
+    expect(fetch.mock.calls[0]?.[0]).toBe(
+      `https://registry.bluprynt.com/documents/${cid}`,
+    );
+  });
+
   it("accepts an ipfs:// URI and another host", async () => {
     const fetch = respond({});
 

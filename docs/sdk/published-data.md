@@ -33,7 +33,7 @@ if (credential) {
 }
 ```
 
-It takes a bare CID or an `ipfs://` URI, and throws on anything else. It returns `undefined` when the registry doesn't have the document, and throws when the request fails. Set `baseUrl` to fetch from another registry, or `fetch` to use your own client. A document from another registry has another issuer, so pass that issuer in `issuers` when you verify it.
+It takes a CID, bare or as `ipfs://<cid>`, and throws on anything else. The CID must be a CIDv0 (`Qm…`) or a CIDv1 in lowercase base32 (`b…`), without a path after it. It returns `undefined` when the registry doesn't have the document, and throws when the request fails. Set `baseUrl` to fetch from another registry, or `fetch` to use your own client. A document from another registry has another issuer, so pass that issuer in `issuers` when you verify it.
 
 `fetchDocument` doesn't hash the document against its CID, so always pass the result to `verifyCredential`. That proves who signed the document, not that it's the one the CID names: compare its `id` and `credentialSubject.id` with what you expect. Documents published before Bluprynt signed them have no proof, and `verifyCredential` rejects them: nothing in the SDK vouches for their content.
 

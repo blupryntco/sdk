@@ -21,6 +21,8 @@ if (credential) {
 ```
 
 `fetchDocument` gets a published document by its IPFS CID. It needs no API key.
+It doesn't check that the content matches the CID, so compare the document's `id` and
+`credentialSubject.id` with what you expect.
 
 Everything Bluprynt publishes to IPFS is a W3C verifiable credential (VC). `verifyCredential`
 tells whether one was really published by Bluprynt: it's well-formed, comes from an accepted
