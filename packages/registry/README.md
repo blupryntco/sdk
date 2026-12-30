@@ -31,6 +31,10 @@ issuer (Bluprynt by default), and carries an `ecdsa-jcs-2019` proof by a key its
 suspended VC is `invalid`. See
 [Checking published data](https://sdk.bluprynt.com/sdk/published-data).
 
+`verifyKyiCredential` starts from a token instead: it reads the token's KYI credential on-chain and
+follows it to the signed documents and the wallet that controls the token. EVM only. See
+[Verifying a KYI credential](https://sdk.bluprynt.com/sdk/kyi-credential).
+
 ESM + CJS, bundled types.
 
 [sdk]: https://www.npmjs.com/package/@bluprynt/sdk

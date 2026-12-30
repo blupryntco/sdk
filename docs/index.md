@@ -37,7 +37,7 @@ features:
 KYI ("know your issuer") is Bluprynt's check that a token's issuer is a verified organization that controls the token on-chain. Bluprynt's API publishes the result for each token, with the evidence behind it. This SDK lets you re-check that evidence yourself.
 
 ::: warning Pre-alpha
-The SDK is under active development and its APIs will change. Today it re-checks KYI token lookups on EVM, Solana and XRPL. Attestation and credential checks are not available yet.
+The SDK is under active development and its APIs will change. Today it re-checks KYI token lookups on EVM, Solana and XRPL, and [verifies KYI credentials](/sdk/kyi-credential) on EVM. On-chain checks of license and disclosure credentials are not available yet.
 :::
 
 ## Why an SDK?

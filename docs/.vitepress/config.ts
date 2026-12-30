@@ -44,6 +44,7 @@ export default defineConfig({
           { text: "Reading the report", link: "/sdk/report" },
           { text: "Showing a badge", link: "/sdk/badge" },
           { text: "Checking published data", link: "/sdk/published-data" },
+          { text: "Verifying a KYI credential", link: "/sdk/kyi-credential" },
           { text: "RPC and errors", link: "/sdk/rpc" },
         ],
       },

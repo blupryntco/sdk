@@ -8,6 +8,14 @@
 
 "Know your business". The check that an organization is who it says it is. Bluprynt's KYB of the issuer happens outside the chain. The SDK doesn't re-check it, and the lookup reports it as `issuer.kyb_verified`.
 
+## KYI credential {#kyi-credential}
+
+Bluprynt's on-chain record that a token passed KYI. On EVM it's registered in a Chainlink ACE credential registry, under the token's ccid, and can link to a document Bluprynt signed. See [Verifying a KYI credential](/sdk/kyi-credential).
+
+## ccid {#ccid}
+
+A cross-chain identifier: the 32-byte ID an identity has in Chainlink ACE registries. An identity registry maps a token's address to its ccid, and maps the wallets of the same identity to it too.
+
 ## Authority {#authority}
 
 An address that controls a token on-chain, as Bluprynt lists it in a lookup's `authorities`. It has a `type` (such as `owner`, `mint_authority`, `freeze_authority`, `issuer` or `controlled_by`), an `address`, an `account_type` (`"regular"` or `"multisig"`), the multisig's `signers` and `threshold`, and `observed_at`, when Bluprynt saw it. The SDK reads authorities on-chain only at moments, and only the types each chain can check. See the Reference for [EVM](/reference/evm#authorities), [Solana](/reference/solana#authorities) and [XRPL](/reference/xrpl#authorities).

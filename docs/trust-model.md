@@ -14,6 +14,12 @@ The SDK re-checks these against public data. You can also re-check them with eac
 
 The [Reference](/reference/evm) lists each check by name.
 
+## What a KYI credential adds
+
+A lookup is the API's word at the time you ask. A [KYI credential](/sdk/kyi-credential) is registered on-chain and backed by documents Bluprynt signed, so you can start from the token alone and check that Bluprynt made the claim, that it hasn't been revoked, and which wallet proved control.
+
+It isn't independent of Bluprynt. The signing key, the documents and the status lists come from Bluprynt's host, and you vouch for the registry addresses you pass in. It also doesn't show who the issuer is: that still rests on Bluprynt's verification process.
+
 ## What takes more effort to verify {#more-effort}
 
 These parts of a lookup come from Bluprynt's process. The SDK doesn't re-check them today, but most can still be confirmed with some extra work.
