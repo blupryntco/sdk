@@ -271,7 +271,7 @@ async function checkMemoTransfer(
   options: KyiCheckOptions,
 ): Promise<void> {
   const { caip2, transaction_hash, sender, recipient, memo } = method;
-  if (!caip2) return t.skip("proof material missing");
+  if (!caip2 || !memo) return t.skip("proof material missing");
   t.address("claimed sender is the wallet", wallet, sender);
 
   const found = await fetchTx(t, caip2, transaction_hash, at, options);
