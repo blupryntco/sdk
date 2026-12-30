@@ -13,7 +13,7 @@ import {
   type KyiVerificationMethod,
   kyiChainFunctions,
 } from "@bluprynt/sdk-core";
-import { fetchDocument } from "./documents.js";
+import { fetchDocument, isCid } from "./documents.js";
 import { didWebHost } from "./status.js";
 import { BLUPRYNT_ISSUER, checkCredential, resolveDidWeb } from "./vc.js";
 
@@ -106,10 +106,14 @@ export async function verifyKyiCredential(
   const { sameAddress = (a: string, b: string) => a === b } = checker;
   const sameId = (a: string, b: string) => {
     const [endA, endB] = [a.lastIndexOf(":"), b.lastIndexOf(":")];
-    return (
-      a.slice(0, endA) === b.slice(0, endB) &&
-      sameAddress(a.slice(endA + 1), b.slice(endB + 1))
-    );
+    try {
+      return (
+        a.slice(0, endA) === b.slice(0, endB) &&
+        sameAddress(a.slice(endA + 1), b.slice(endB + 1))
+      );
+    } catch {
+      return false;
+    }
   };
 
   const servicesOf = async (
@@ -119,9 +123,11 @@ export async function verifyKyiCredential(
     t.via = "web";
     const document = (await resolveDid(did).catch(() => null)) as {
       id?: string;
-      service?: Json[];
+      service?: unknown;
     } | null;
-    if (document?.id === did) return document.service ?? [];
+    if (document?.id === did) {
+      return Array.isArray(document.service) ? document.service : [];
+    }
     t.skip(`could not resolve ${did}`);
   };
 
@@ -130,6 +136,7 @@ export async function verifyKyiCredential(
     uri: unknown,
   ): Promise<Json | undefined> => {
     if (typeof uri !== "string") return void t.skip("no document published");
+    if (!isCid(uri)) return void t.skip(`not a CID: ${uri}`);
     const document = await fetchDocument(uri, {
       baseUrl: `https://${host}`,
       fetch,
@@ -157,6 +164,10 @@ export async function verifyKyiCredential(
     const t = new CheckTrail(sameAddress);
     t.position = onchain.position;
     t.via = "rpc";
+    if (live === null) {
+      t.skip("could not read the registry");
+      return t.result();
+    }
     if (!t.check("credential is live on-chain", live, true, live)) {
       return t.result();
     }
@@ -251,6 +262,28 @@ export async function verifyKyiCredential(
     if (listed) await readDeployment(t, listed);
   };
 
+  const checkEvidence = async (
+    wallet: string,
+    evidence: WalletEvidence,
+  ): Promise<ClaimCheck> => {
+    const { checkKyiVerification } = kyiChainFunctions(checker);
+    let verification: KyiVerification;
+    try {
+      verification = toVerification(wallet, evidence);
+      await checkKyiVerification(verification, token);
+    } catch {
+      const t = new CheckTrail();
+      t.skip("evidence is malformed");
+      return {
+        kind: "verification",
+        subject: wallet,
+        method: "document",
+        at: { now: t.result() },
+      };
+    }
+    return checkKyiVerification(verification, token, { rpcUrls, at: ["now"] });
+  };
+
   const checkWallet = async (deployment: Deployment): Promise<ClaimCheck[]> => {
     const wallet = deployment.account.slice(
       deployment.account.lastIndexOf(":") + 1,
@@ -271,14 +304,11 @@ export async function verifyKyiCredential(
     const evidence = [document.evidence ?? []].flat() as WalletEvidence[];
     return Promise.all(
       evidence
-        .filter((e) => e.authority?.token && sameId(e.authority.token, caip19))
-        .map((e) =>
-          kyiChainFunctions(checker).checkKyiVerification(
-            toVerification(wallet, e),
-            token,
-            { rpcUrls, at: ["now"] },
-          ),
-        ),
+        .filter((e) => {
+          const listed = e?.authority?.token;
+          return typeof listed === "string" && sameId(listed, caip19);
+        })
+        .map((e) => checkEvidence(wallet, e)),
     );
   };
 
@@ -312,13 +342,16 @@ export async function verifyKyiCredential(
 }
 
 const linkedVc = (services: Json[]) =>
-  services.find((s) => s.type === "VerifiableCredentialService")
+  services.find((s) => s?.type === "VerifiableCredentialService")
     ?.serviceEndpoint;
 
 const deploymentsIn = (services: Json[]) =>
   services
-    .filter((s) => s.type === "IdentityDeployments")
-    .flatMap((s) => s.serviceEndpoint as Deployment[]);
+    .filter((s) => s?.type === "IdentityDeployments")
+    .flatMap((s) => s.serviceEndpoint as Deployment[])
+    .filter(
+      (d) => typeof d?.registry === "string" && typeof d.account === "string",
+    );
 
 const subjectOf = (document: Json) =>
   (document.credentialSubject ?? {}) as Json;

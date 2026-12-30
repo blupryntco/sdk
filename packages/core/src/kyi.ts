@@ -160,8 +160,8 @@ export interface KyiRegistries {
 export interface KyiCredentialRecord {
   /** CAIP-10 of the credential registry. */
   registry: string;
-  /** Whether the registry itself currently validates the credential. */
-  live: boolean;
+  /** Whether the registry itself currently validates the credential; null when it couldn't be read. */
+  live: boolean | null;
   /** DID of this deployment of the credential; null when the registry holds none. */
   did: string | null;
 }

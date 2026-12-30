@@ -20,9 +20,6 @@ import {
 import {
   type Address,
   BaseError,
-  ContractFunctionExecutionError,
-  ContractFunctionRevertedError,
-  ContractFunctionZeroDataError,
   createPublicClient,
   erc20Abi,
   type Hex,
@@ -40,7 +37,7 @@ import {
   TransactionNotFoundError,
   TransactionReceiptNotFoundError,
 } from "viem";
-import { readAceCredentials } from "./ace.js";
+import { isRevert, readAceCredentials } from "./ace.js";
 
 const ownableAbi = parseAbi(["function owner() view returns (address)"]);
 const safeAbi = parseAbi([
@@ -521,12 +518,7 @@ async function onchain(
     if (
       err instanceof TransactionNotFoundError ||
       err instanceof TransactionReceiptNotFoundError ||
-      (err instanceof ContractFunctionExecutionError &&
-        err.walk(
-          (e) =>
-            e instanceof ContractFunctionRevertedError ||
-            e instanceof ContractFunctionZeroDataError,
-        ))
+      isRevert(err)
     ) {
       t.check("on-chain lookup", false, undefined, err.shortMessage);
       return;

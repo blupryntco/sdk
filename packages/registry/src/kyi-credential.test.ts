@@ -167,7 +167,9 @@ const world = () => ({
   revoked: [] as number[],
   suspended: [] as number[],
   proof: valid,
+  proofError: undefined as Error | undefined,
   control: valid,
+  controlError: undefined as Error | undefined,
   authority: valid,
   input: caip19,
 });
@@ -255,13 +257,24 @@ async function verify(change: (w: World) => void = () => {}) {
         }
       : (w.dids[did] ?? null),
   );
-  const checkProof = vi.fn(async () => w.proof);
+  const checkProof = vi.fn(async () => {
+    if (w.proofError) throw w.proofError;
+    return w.proof;
+  });
   const checker: KyiChainChecker = {
     namespace: "eip155",
-    sameAddress: (a, b) => a.toLowerCase() === b.toLowerCase(),
+    sameAddress: (a, b) => {
+      if (![a, b].every((x) => /^0x[0-9a-f]{40}$/i.test(x))) {
+        throw new Error("Invalid address");
+      }
+      return a.toLowerCase() === b.toLowerCase();
+    },
     readKyiCredentials: async () => w.onchain,
     checkProof,
-    checkVerificationAt: async () => w.control,
+    checkVerificationAt: async () => {
+      if (w.controlError) throw w.controlError;
+      return w.control;
+    },
     checkAuthorityAt: async () => w.authority,
   };
   const report = await verifyKyiCredential(w.input, {
@@ -693,6 +706,117 @@ describe("the controlling wallet", () => {
     );
 
     expect(report?.evidence).toBe("inconclusive");
+  });
+});
+
+describe("malformed data", () => {
+  it.each<[string, (w: World) => void]>([
+    [
+      "another registry links to a malformed registry",
+      (w) => {
+        w.onchain?.credentials.unshift({
+          registry: `${caip2}:${address(0x99)}`,
+          live: true,
+          did: `${credentialDid}/registries/${caip2}:nope`,
+        });
+      },
+    ],
+    [
+      "another registry can't be read",
+      (w) => {
+        w.onchain?.credentials.unshift({
+          registry: `${caip2}:${address(0x99)}`,
+          live: null,
+          did: null,
+        });
+      },
+    ],
+    [
+      "the identity lists a malformed deployment",
+      (w) => deployments(w).push({}, null as unknown as Json),
+    ],
+    [
+      "other evidence names a malformed token",
+      (w) => {
+        const other = evidence();
+        other.authority.token = `${caip2}/erc20:nope`;
+        edit(w, DOCS.wallet, { evidence: [other, evidence()] });
+      },
+    ],
+  ])("still confirms when %s", async (_, change) => {
+    expect((await reportFor(change))?.evidence).toBe("confirmed");
+  });
+
+  it.each<[string, string, (w: World) => void]>([
+    [
+      "the credential can't be read on-chain",
+      "could not read the registry",
+      (w) => {
+        record(w).live = null;
+      },
+    ],
+    [
+      "the credential's link isn't a CID",
+      "not a CID: https://example.com",
+      (w) => {
+        Object.assign(w.dids[credentialDid]?.service[0] ?? {}, {
+          serviceEndpoint: "https://example.com",
+        });
+      },
+    ],
+    [
+      "the DID document's services aren't a list",
+      "no document published",
+      (w) => {
+        Object.assign(w.dids[credentialDid] ?? {}, { service: {} });
+      },
+    ],
+  ])("is inconclusive when %s", async (_, reason, change) => {
+    expect(await reportFor(change)).toMatchObject({
+      evidence: "inconclusive",
+      credential: { status: "unverifiable", reason },
+    });
+  });
+
+  it.each<[string, (w: World) => void]>([
+    [
+      "has a bad date",
+      (w) =>
+        edit(w, DOCS.wallet, {
+          evidence: [evidence({ verified_at: "yesterday" })],
+        }),
+    ],
+    [
+      "has no method",
+      (w) =>
+        edit(w, DOCS.wallet, { evidence: [evidence({ method: undefined })] }),
+    ],
+    [
+      "can't be parsed by the checker",
+      (w) => {
+        w.proofError = new Error("bad signature");
+      },
+    ],
+  ])("is inconclusive when the wallet's evidence %s", async (_, change) => {
+    const report = await reportFor(change);
+
+    expect(report?.evidence).toBe("inconclusive");
+    expect(report?.controllers).toMatchObject([
+      {
+        subject: WALLET,
+        at: {
+          now: { status: "unverifiable", reason: "evidence is malformed" },
+        },
+      },
+    ]);
+  });
+
+  it("throws when a request fails while the wallet is checked", async () => {
+    await expect(
+      reportFor((w) => {
+        w.controlError = new Error("RPC down");
+      }),
+    ).rejects.toThrow("RPC down");
   });
 });
 

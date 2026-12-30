@@ -53,6 +53,8 @@ These reasons don't count against the token:
 - `document is unsigned`: the document was published before Bluprynt signed them.
 - `document <cid> not found`, `no document published` or `could not resolve <did>`: a document is missing, or not published yet.
 - `token is not listed in the identity`: the token was registered before Bluprynt published identities, or its entry isn't published yet. A token whose entry was removed, or that is listed as a wallet, is `invalid`.
+- `could not read the registry`: the credential registry's contract reverted.
+- `evidence is malformed` or `not a CID: <link>`: something published can't be parsed.
 - `controllers` is empty: no published wallet has a proof for this token.
 - The wallet's proof has expired, or the SDK [can't read its authority](/reference/evm#authorities) on-chain.
 
@@ -77,5 +79,7 @@ The call throws when it can't start or finish the reads: a malformed CAIP-19 ID,
 - **Bluprynt's host.** The chain shows that the credential was registered. The signing key, the documents and the status lists all come from the issuer's host, so this check is not independent of Bluprynt.
 - **Your RPC.** On-chain facts are what it returned.
 - **Some multisig authorities.** For a Safe that isn't the token's `owner()`, the SDK checks the Safe's owners and threshold, but not that the Safe controls the token. See [EVM checks](/reference/evm#authorities).
+
+A document that names no status list can still be `valid`, but the SDK then can't tell whether it was revoked. KYI credentials Bluprynt issues now always name one.
 
 It reads today's state only. It can't tell you whether the credential held at a past moment.

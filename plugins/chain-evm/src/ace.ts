@@ -6,6 +6,9 @@ import type {
 } from "@bluprynt/sdk-core";
 import {
   type Address,
+  ContractFunctionExecutionError,
+  ContractFunctionRevertedError,
+  ContractFunctionZeroDataError,
   type Hex,
   hexToString,
   keccak256,
@@ -43,29 +46,37 @@ export async function readAceCredentials(
   });
   if (ccid === zeroHash) return undefined;
 
-  const records = await Promise.all(
-    credentials.map(async (registry): Promise<KyiCredentialRecord[]> => {
-      const contract = { ...at, address: addressOf(registry) };
-      const types = await rpc.readContract({
+  const readRecord = async (
+    registry: string,
+  ): Promise<KyiCredentialRecord[]> => {
+    const contract = { ...at, address: addressOf(registry) };
+    const types = await rpc.readContract({
+      ...contract,
+      functionName: "getCredentialTypes",
+      args: [ccid],
+    });
+    if (!types.includes(KYI)) return [];
+    const [live, { credentialData }] = await Promise.all([
+      rpc.readContract({
         ...contract,
-        functionName: "getCredentialTypes",
-        args: [ccid],
-      });
-      if (!types.includes(KYI)) return [];
-      const [live, { credentialData }] = await Promise.all([
-        rpc.readContract({
-          ...contract,
-          functionName: "validate",
-          args: [ccid, KYI, "0x"],
-        }),
-        rpc.readContract({
-          ...contract,
-          functionName: "getCredential",
-          args: [ccid, KYI],
-        }),
-      ]);
-      return [{ registry, live, did: didIn(credentialData) }];
-    }),
+        functionName: "validate",
+        args: [ccid, KYI, "0x"],
+      }),
+      rpc.readContract({
+        ...contract,
+        functionName: "getCredential",
+        args: [ccid, KYI],
+      }),
+    ]);
+    return [{ registry, live, did: didIn(credentialData) }];
+  };
+  const records = await Promise.all(
+    credentials.map((registry) =>
+      readRecord(registry).catch((error) => {
+        if (!isRevert(error)) throw error;
+        return [{ registry, live: null, did: null }];
+      }),
+    ),
   );
 
   return {
@@ -78,6 +89,17 @@ export async function readAceCredentials(
     },
   };
 }
+
+/** A contract that reverted or isn't there, as opposed to an RPC that failed. */
+export const isRevert = (
+  error: unknown,
+): error is ContractFunctionExecutionError =>
+  error instanceof ContractFunctionExecutionError &&
+  error.walk(
+    (e) =>
+      e instanceof ContractFunctionRevertedError ||
+      e instanceof ContractFunctionZeroDataError,
+  ) !== null;
 
 function aceRegistries(registries: KyiRegistries, caip2: string) {
   const ace = (groups: KyiRegistries["identities"]) =>

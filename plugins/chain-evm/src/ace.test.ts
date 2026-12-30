@@ -74,6 +74,7 @@ interface Chain {
   types?: Hex[];
   data?: Hex;
   live?: boolean;
+  reverting?: Hex;
 }
 
 const pointer = (value: unknown) => stringToHex(JSON.stringify(value));
@@ -83,6 +84,7 @@ function mockChain({
   types = [OTHER, KYI],
   data = pointer({ ipfs: "ipfs://bafk", did }),
   live = true,
+  reverting,
 }: Chain = {}) {
   const calls: { to: string; block: string }[] = [];
   const call = ({ to, data: input }: { to: Hex; data: Hex }): Hex => {
@@ -130,6 +132,10 @@ function mockChain({
         });
       }
       calls.push({ to: params[0].to, block: params[1] });
+      if (params[0].to === reverting) {
+        const error = { code: 3, message: "execution reverted" };
+        return Response.json({ jsonrpc: "2.0", id, error });
+      }
       return Response.json({ jsonrpc: "2.0", id, result: call(params[0]) });
     }),
   );
@@ -202,6 +208,19 @@ describe("readKyiCredentials", () => {
     expect(result?.credentials.map((c) => c.registry)).toEqual([
       `${caip2}:${address(3)}`,
       `${caip2}:${address(4)}`,
+    ]);
+  });
+
+  it("keeps the other registries when one reverts", async () => {
+    mockChain({ reverting: address(4) });
+
+    const result = await read(
+      registries(undefined, [deployment(4), deployment(3)]),
+    );
+
+    expect(result?.credentials).toEqual([
+      { registry: `${caip2}:${address(4)}`, live: null, did: null },
+      { registry: `${caip2}:${credentialRegistry}`, live: true, did },
     ]);
   });
 
