@@ -1,5 +1,16 @@
 # @bluprynt/sdk
 
+## 0.3.0
+
+### Minor Changes
+
+- 533bed2: Add `client.listRegistries()`, which returns Bluprynt's on-chain credential and identity registries from `GET /reference/v1/registries`. The client also exports the `ReferenceRegistryList`, `ReferenceCredentialRegistry` and `ReferenceIdentityRegistry` types.
+
+### Patch Changes
+
+- Updated dependencies [533bed2]
+  - @bluprynt/sdk-client@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
