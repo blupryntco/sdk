@@ -58,7 +58,15 @@ declare module "@digitalbazaar/vc" {
     documentLoader: DocumentLoader;
     now?: Date;
     checkStatus?: () => Promise<{ verified: boolean }>;
-  }): Promise<{ verified: boolean; error?: unknown }>;
+  }): Promise<{
+    verified: boolean;
+    error?: unknown;
+    results?: {
+      verified: boolean;
+      verificationMethod?: { id: string; revoked?: string };
+      purposeResult?: { valid: boolean };
+    }[];
+  }>;
 
   export function _checkCredential(options: {
     credential: Record<string, unknown>;

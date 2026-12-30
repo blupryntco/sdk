@@ -41,14 +41,14 @@ The result is `unverifiable` when nothing failed but the SDK couldn't finish:
 - `could not resolve <did>`: the issuer's DID document couldn't be fetched.
 - `signing key is revoked`: the issuer has withdrawn the key that signed the VC. The signature checks out, but someone who stole the key could have made it.
 - `could not read status list <url>`: the list couldn't be fetched, or isn't a list this issuer signed for this purpose.
-- `credentialStatus not supported`: the VC has a status entry other than a `BitstringStatusListEntry` for revocation or suspension.
+- `credentialStatus not supported`: the VC has a status entry other than a one-bit `BitstringStatusListEntry` for revocation or suspension.
 
 ## Options
 
 | Option | Default | Use |
 | --- | --- | --- |
 | `issuers` | `["did:web:registry.bluprynt.com"]` | Issuer DIDs you accept |
-| `resolveDid` | `did:web` over HTTPS | `(did) => Promise<document \| null>`, to cache DID documents or verify offline |
+| `resolveDid` | `did:web` over HTTPS | `(did) => Promise<document \| null>`, to cache DID documents. To verify offline, set `fetch` too |
 | `now` | The current time | The moment `validFrom` and `validUntil` are checked against |
 | `fetch` | The global `fetch` | Fetches status lists |
 

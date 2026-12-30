@@ -180,22 +180,110 @@ describe("verifyCredential", () => {
     expect(result.status).toBe("unverifiable");
   });
 
-  it("can't vouch for a VC signed by a revoked key", async () => {
-    const document = didDocument(ISSUER, key);
-    const result = await verifyCredential(signed, {
+  it("rejects a VC signed through a DID document that claims to be the issuer's", async () => {
+    const attacker = "did:web:evil.example";
+    const forger = await EcdsaMultikey.generate({
+      curve: "P-256",
+      id: `${attacker}#key-1`,
+      controller: attacker,
+    });
+
+    const result = await verifyCredential(await sign(forger), {
       resolveDid: resolveFrom({
-        [ISSUER]: {
-          ...document,
-          verificationMethod: document.verificationMethod.map((method) => ({
-            ...method,
-            revoked: "2026-10-20T00:00:00Z",
-          })),
-        },
+        [ISSUER]: didDocument(ISSUER, key),
+        [attacker]: { ...didDocument(attacker, forger), id: ISSUER },
       }),
     });
 
-    expect(result.status).toBe("unverifiable");
-    expect(result.reason).toBe("signing key is revoked");
+    expect(result.status).toBe("invalid");
+    expect(result.reason).toBe("proof verifies failed");
+  });
+
+  it("accepts a VC with a good proof next to one it can't resolve", async () => {
+    const stranger = await EcdsaMultikey.generate({
+      curve: "P-256",
+      id: "did:web:unknown.example#key-1",
+      controller: "did:web:unknown.example",
+    });
+    const { proof } = await sign(stranger);
+
+    const result = await verifyCredential(
+      { ...signed, proof: [signed.proof, proof] },
+      { resolveDid },
+    );
+
+    expect(result.status).toBe("valid");
+  });
+});
+
+describe("a revoked signing key", () => {
+  const withRevoked = (document: ReturnType<typeof didDocument>) => ({
+    ...document,
+    verificationMethod: document.verificationMethod.map((method) =>
+      method.id === KEY_ID
+        ? { ...method, revoked: "2026-10-20T00:00:00Z" }
+        : method,
+    ),
+  });
+
+  it.each([
+    ["still", true],
+    ["no longer", false],
+  ])(
+    "can't be vouched for when %s listed for assertions",
+    async (_, assert) => {
+      const result = await verifyCredential(signed, {
+        resolveDid: resolveFrom({
+          [ISSUER]: withRevoked(didDocument(ISSUER, key, { assert })),
+        }),
+      });
+
+      expect(result.status).toBe("unverifiable");
+      expect(result.reason).toBe("signing key is revoked");
+    },
+  );
+
+  it("doesn't excuse a VC that changed after signing", async () => {
+    const tampered = structuredClone(signed);
+    (tampered.credentialSubject as Record<string, unknown>).regime = "SEC";
+
+    const result = await verifyCredential(tampered, {
+      resolveDid: resolveFrom({
+        [ISSUER]: withRevoked(didDocument(ISSUER, key)),
+      }),
+    });
+
+    expect(result.status).toBe("invalid");
+    expect(result.reason).toBe("proof verifies failed");
+  });
+
+  it("doesn't matter once a current key has signed the VC too", async () => {
+    const current = await EcdsaMultikey.generate({
+      curve: "P-256",
+      id: `${ISSUER}#key-2`,
+      controller: ISSUER,
+    });
+    const { proof } = await sign(current);
+    const old = withRevoked(didDocument(ISSUER, key));
+    const added = didDocument(ISSUER, current);
+
+    const result = await verifyCredential(
+      { ...signed, proof: [signed.proof, proof] },
+      {
+        resolveDid: resolveFrom({
+          [ISSUER]: {
+            ...old,
+            verificationMethod: [
+              ...old.verificationMethod,
+              ...added.verificationMethod,
+            ],
+            assertionMethod: [...old.assertionMethod, ...added.assertionMethod],
+          },
+        }),
+      },
+    );
+
+    expect(result.status).toBe("valid");
   });
 });
 
@@ -425,7 +513,7 @@ describe("credentialStatus", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it.each([{ type: "Other" }, { statusPurpose: "message" }])(
+  it.each([{ type: "Other" }, { statusPurpose: "message" }, { statusSize: 2 }])(
     "can't vouch for an entry with %j",
     async (overrides) => {
       expect(
@@ -436,6 +524,31 @@ describe("credentialStatus", () => {
       });
     },
   );
+
+  it("can't vouch when the list is by another accepted issuer", async () => {
+    const issuer = "did:web:other.example";
+    const other = await EcdsaMultikey.generate({
+      curve: "P-256",
+      id: `${issuer}#key-1`,
+      controller: issuer,
+    });
+    const list = await statusList("revocation", [], { issuer }, other);
+    const credential = await sign(key, {
+      ...unsigned,
+      credentialStatus: entry("revocation"),
+    });
+
+    const result = await verifyCredential(credential, {
+      issuers: [ISSUER, issuer],
+      resolveDid: resolveFrom({
+        [ISSUER]: didDocument(ISSUER, key),
+        [issuer]: didDocument(issuer, other),
+      }),
+      fetch: serve({ [revocation]: list }),
+    });
+
+    expect(result).toMatchObject(unreadable);
+  });
 
   it("doesn't fetch lists for a VC whose proof fails", async () => {
     const fetch = serve({});

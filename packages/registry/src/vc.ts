@@ -22,18 +22,15 @@ export interface VerifyCredentialOptions {
   fetch?: typeof fetch;
 }
 
-interface VerificationMethod {
-  id: string;
-  revoked?: string;
-}
-
 interface DidDocument {
-  verificationMethod?: VerificationMethod[];
+  id?: string;
+  verificationMethod?: { id: string }[];
 }
 
 interface StatusEntry {
   type?: unknown;
   statusPurpose?: unknown;
+  statusSize?: unknown;
   statusListIndex?: unknown;
   statusListCredential?: unknown;
 }
@@ -42,8 +39,6 @@ const STATUS_CHECKS = new Map<unknown, string>([
   ["revocation", "credential is not revoked"],
   ["suspension", "credential is not suspended"],
 ]);
-
-const CLOCK_SKEW_MS = 5 * 60_000;
 
 const contexts = new Map<string, unknown>([
   ...credentialsContexts,
@@ -70,19 +65,16 @@ async function resolveDidWeb(did: string): Promise<unknown> {
   return didDocument;
 }
 
-function didLoader(
-  resolveDid: (did: string) => Promise<unknown>,
-  onKey: (method: VerificationMethod) => void,
-) {
+function didLoader(resolveDid: (did: string) => Promise<unknown>) {
   return async (url: string) => {
     if (!url.startsWith("did:")) return documentLoader(url);
     const [did = url] = url.split("#");
     const document = (await resolveDid(did)) as DidDocument | null;
     if (!document) throw new Error(`Could not resolve ${did}`);
+    if (document.id !== did) throw new Error(`${did} is not ${document.id}`);
     if (did === url) return loaded(url, document);
     const method = document.verificationMethod?.find((m) => m.id === url);
     if (!method) throw new Error(`${did} has no verification method ${url}`);
-    onKey(method);
     return loaded(url, {
       "@context": "https://w3id.org/security/multikey/v1",
       ...method,
@@ -117,11 +109,7 @@ async function readStatus(
   if (list.credentialStatus) throw new Error(`${url} has a status of its own`);
 
   const t = new CheckTrail();
-  await checkCredential(t, list, {
-    issuers: [issuer],
-    resolveDid,
-    now: new Date(Date.now() + CLOCK_SKEW_MS),
-  });
+  await checkCredential(t, list, { issuers: [issuer], resolveDid });
   const { status, reason } = t.result();
   if (status !== "valid") throw new Error(`${url}: ${reason}`);
 
@@ -175,7 +163,6 @@ export async function checkCredential(
 
   t.via = "web";
   let unresolved: string | undefined;
-  let keyRevoked = false;
   const resolved = new Map<string, Promise<unknown>>();
   const resolveOnce = async (did: string) => {
     if (!resolved.has(did)) {
@@ -186,39 +173,47 @@ export async function checkCredential(
     }
     return resolved.get(did);
   };
-  const { verified, error } = await vc.verifyCredential({
+  const { results = [], error } = await vc.verifyCredential({
     credential,
     suite: new DataIntegrityProof({ cryptosuite: createVerifyCryptosuite() }),
-    documentLoader: didLoader(
-      async (did) => {
-        const document = await resolveOnce(did);
-        if (!document) unresolved = did;
-        return document;
-      },
-      (method) => {
-        if (method.revoked) keyRevoked = true;
-      },
-    ),
+    documentLoader: didLoader(async (did) => {
+      const document = await resolveOnce(did);
+      if (!document) unresolved = did;
+      return document;
+    }),
     now,
     checkStatus: async () => ({ verified: true }),
   });
-  if (unresolved) return t.skip(`could not resolve ${unresolved}`);
+  const proven = results.some(
+    (r) => r.verified && !r.verificationMethod?.revoked,
+  );
+  const provenByRevokedKey = results.some(
+    ({ purposeResult, verificationMethod: key }) =>
+      purposeResult && key?.revoked && key.id.startsWith(`${issuer}#`),
+  );
+  if (!proven && provenByRevokedKey) return t.skip("signing key is revoked");
+  if (!proven && unresolved) {
+    return t.skip(`could not resolve ${unresolved}`);
+  }
   if (
     !t.check(
       "proof verifies",
-      verified,
+      proven,
       undefined,
       error instanceof Error ? error.message : undefined,
     )
   ) {
     return;
   }
-  if (keyRevoked) return t.skip("signing key is revoked");
 
   const entries = [credential.credentialStatus ?? []].flat() as StatusEntry[];
   for (const entry of entries) {
     const check = STATUS_CHECKS.get(entry.statusPurpose);
-    if (entry.type !== "BitstringStatusListEntry" || !check) {
+    if (
+      entry.type !== "BitstringStatusListEntry" ||
+      (entry.statusSize ?? 1) !== 1 ||
+      !check
+    ) {
       t.skip("credentialStatus not supported");
       continue;
     }
