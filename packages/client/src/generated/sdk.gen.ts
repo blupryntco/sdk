@@ -28,7 +28,7 @@ export const badgesGetBadge = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Look up KYI verification of tokens
  *
- * Finds indexed tokens by CAIP-19, or by address with an optional chain slug, and returns their KYI verification, discovered authorities and wallet-proof verifications. Provide either `caip19`, or `address` with optional `chain_slug`.
+ * Finds indexed tokens by CAIP-19, or by address with an optional chain slug, and returns their KYI verification, discovered authorities and wallet-proof verifications. Provide either `caip19`, or `address` with optional `chain_slug`. A CAIP-19 the registry does not index yet still returns the KYB-verified organizations that claim it, never as KYI-verified and with no asset details, authorities or verifications, unless KYI holds a record for it as verified: then the route answers 404.
  */
 export const kyiLookupTokens = <ThrowOnError extends boolean = false>(options?: Options<KyiLookupTokensData, ThrowOnError>) => (options?.client ?? client).get<KyiLookupTokensResponses, KyiLookupTokensErrors, ThrowOnError>({
     security: [{ name: 'Authorization', type: 'apiKey' }],

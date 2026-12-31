@@ -42,6 +42,9 @@ export type KyiIssuerParty = {
 };
 
 export type KyiIssuer = {
+    /**
+     * KYB legal name, falling back to the organization name. On a token KYI has not proven (no `verified_at`), only the name on the KYB provider's record, else null
+     */
     name: string | null;
     kyb_verified: boolean;
     /**
@@ -468,7 +471,7 @@ export type KyiLookupTokensErrors = {
         statusCode?: number;
     };
     /**
-     * No indexed token matches; body is `{ "kyi_verified": false, "data": [] }`
+     * No indexed token matches, and either the query is an `address`, KYI holds a record for the CAIP-19 as verified, or no KYB-only claim remains: a submitted asset KYI has not verified (pending or revoked) and a KYB-verified claimant with no name on its KYB record are both left out; body is `{ "kyi_verified": false, "data": [] }`
      */
     404: KyiTokenLookup;
     /**
